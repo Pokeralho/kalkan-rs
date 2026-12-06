@@ -74,7 +74,7 @@ impl Default for Config {
             fonts_dir: PathBuf::from("assets/fonts"),
             dll_path: None,
             anim_cache_mb: 12,
-            disk_mount: "C:\\".into(),
+            disk_mount: if cfg!(windows) { "C:\\".into() } else { "/".into() },
             gpu_backend: "auto".into(),
             autostart: false,
             triggers: Vec::new(),

@@ -1,12 +1,22 @@
 //! Coletor de telemetria rodando em thread própria a 1 Hz.
 
+#[cfg(windows)]
 pub mod cpu;
+#[cfg(windows)]
 pub mod gpu;
+#[cfg(windows)]
 pub mod hwmon;
+pub mod http;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod lyrics;
 pub mod media;
+#[cfg(target_os = "linux")]
+pub mod media_linux;
+#[cfg(windows)]
 pub mod memory;
 pub mod network;
+#[cfg(windows)]
 pub mod pdh;
 pub mod weather;
 
@@ -299,6 +309,7 @@ pub fn spawn(hub: Arc<TelemetryHub>, opts: Options) -> std::thread::JoinHandle<(
         .expect("thread de telemetria")
 }
 
+#[cfg(windows)]
 fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather: Option<weather::WeatherCell>, lyrics: bool) {
     // COM (MTA) para WMI e WinRT nesta thread.
     let com = wmi::COMLibrary::new().ok();
@@ -357,6 +368,57 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
             (stat_since, stat_cpu) = (Instant::now(), c);
         }
 
+        let now = Instant::now();
+        if next > now {
+            std::thread::sleep(next - now);
+        } else {
+            next = now;
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather: Option<weather::WeatherCell>, lyrics: bool) {
+    let (mut stat_since, mut stat_cpu) = (Instant::now(), crate::driver::thread_cpu_time());
+    let mut cpu = linux::CpuCollector::new();
+    let mut gpu = linux::GpuCollector::new(&gpu_backend);
+    let mut mem = linux::MemoryCollector::new(disk_mount);
+    let mut net = network::NetworkCollector::new();
+    let mut media = media::MediaCollector::new(lyrics);
+    let mut proc_tick = 0u32;
+
+    let mut snap = Snapshot::default();
+    let period = Duration::from_secs(1);
+    let mut next = Instant::now();
+    loop {
+        next += period;
+        cpu.update(&mut snap);
+        gpu.update(&mut snap);
+        mem.update(&mut snap);
+        net.update(&mut snap);
+        media.update(&mut snap);
+        if proc_tick % 2 == 0 {
+            let (names, fg) = crate::triggers::scan_processes();
+            snap.processes = Arc::new(names);
+            snap.foreground_app = fg;
+        }
+        proc_tick = proc_tick.wrapping_add(1);
+        if let Some(w) = weather.as_ref().and_then(|c| c.lock().unwrap().clone()) {
+            snap.weather_temp = Some(w.temp);
+            snap.weather_humidity = Some(w.humidity);
+            snap.weather_wind = Some(w.wind);
+            snap.weather_desc = weather::describe(w.code).to_string();
+        }
+        snap.push_history();
+        hub.set(snap.clone());
+        if stat_since.elapsed() >= Duration::from_secs(10) {
+            let c = crate::driver::thread_cpu_time();
+            log::debug!(
+                "telemetria: CPU da thread {:.2}% de um núcleo",
+                (c - stat_cpu).as_secs_f64() / stat_since.elapsed().as_secs_f64() * 100.0
+            );
+            (stat_since, stat_cpu) = (Instant::now(), c);
+        }
         let now = Instant::now();
         if next > now {
             std::thread::sleep(next - now);

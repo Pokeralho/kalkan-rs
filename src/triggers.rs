@@ -59,6 +59,7 @@ pub struct TriggerDef {
 // ───────────────────────────── Processos ─────────────────────────────
 
 /// Executáveis em execução (minúsculos) e o do primeiro plano.
+#[cfg(windows)]
 pub fn scan_processes() -> (HashSet<String>, String) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -89,6 +90,42 @@ pub fn scan_processes() -> (HashSet<String>, String) {
         let _ = CloseHandle(snap);
     }
     (names, fg)
+}
+
+/// Linux: nomes de `/proc/*/comm` e do argv[0] (inclui jogos via Wine/Proton,
+/// que aparecem como `GTA5.exe`). Nomes sem extensão também entram com `.exe`,
+/// para que "firefox" e "firefox.exe" funcionem igual nos gatilhos. A janela em
+/// primeiro plano não é exposta de forma padrão no Wayland: fica vazia.
+#[cfg(target_os = "linux")]
+pub fn scan_processes() -> (HashSet<String>, String) {
+    let mut names = HashSet::new();
+    let mut add = |n: &str| {
+        let n = n.trim().to_lowercase();
+        if n.is_empty() {
+            return;
+        }
+        if !n.ends_with(".exe") {
+            names.insert(format!("{n}.exe"));
+        }
+        names.insert(n);
+    };
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let fname = e.file_name();
+        if !fname.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        if let Ok(c) = std::fs::read_to_string(e.path().join("comm")) {
+            add(&c);
+        }
+        if let Ok(cmd) = std::fs::read(e.path().join("cmdline")) {
+            let argv0 = cmd.split(|&b| b == 0).next().unwrap_or(&[]);
+            let a = String::from_utf8_lossy(argv0);
+            if let Some(base) = a.rsplit(['/', '\\']).next() {
+                add(base);
+            }
+        }
+    }
+    (names, String::new())
 }
 
 fn normalize_exe(s: &str) -> String {
@@ -155,7 +192,8 @@ impl TriggerEngine {
         for r in &mut self.rules {
             let raw = match r.def.kind.as_str() {
                 "process" => r.exes.iter().any(|x| {
-                    if r.def.foreground_only {
+                    // Sem informação de foco (Wayland): vale "aberto".
+                    if r.def.foreground_only && !snap.foreground_app.is_empty() {
                         snap.foreground_app == *x
                     } else {
                         snap.processes.contains(x)

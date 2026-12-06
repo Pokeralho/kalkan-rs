@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kalkan Studio
+Comment=Editor de temas do display do Kalkan Aura LCD 240
+Exec=@BIN@/kalkan-studio
+Icon=@SHARE@/kalkan-rs.png
+Categories=Graphics;Utility;
+Terminal=false

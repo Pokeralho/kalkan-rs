@@ -13,7 +13,7 @@
 use kalkan_rs::config::Config;
 use kalkan_rs::{driver, renderer, telemetry, ui};
 use crossbeam_channel::unbounded;
-use driver::lcd_comm::{self, DriverStatus};
+use driver::DriverStatus;
 use driver::{DriverCmd, TripleBuffer};
 use renderer::engine::{self, RenderCmd, RenderSettings};
 use std::io::Write;
@@ -77,7 +77,9 @@ USO:
                                   renderiza o tema em PNG sem usar o hardware
   kalkan-rs --record <tema> <saida.gif> [segundos]
                                   grava a animação do tema em GIF (pasta ou nome)
-  kalkan-rs --autostart on|off    inicia (ou não) junto com o Windows
+  kalkan-rs --set-theme <tema>    troca o tema do serviço em execução
+  kalkan-rs --next-theme          próximo tema (--previous-theme: anterior)
+  kalkan-rs --autostart on|off    inicia (ou não) junto com o sistema
   kalkan-rs --list-themes         lista os temas disponíveis
   kalkan-rs --verbose             log detalhado (kalkan-rs.log)
 ";
@@ -89,6 +91,8 @@ struct Args {
     preview: Option<(Option<String>, Option<PathBuf>)>,
     record: Option<(String, PathBuf, f32)>,
     autostart: Option<bool>,
+    /// Troca o tema do serviço em execução: nome, "@next" ou "@previous".
+    switch: Option<String>,
     list: bool,
     verbose: bool,
 }
@@ -113,6 +117,15 @@ fn parse_args() -> Args {
                 let mut pos = pos.into_iter();
                 a.preview = Some((pos.next(), pos.next().map(PathBuf::from)));
             }
+            "--set-theme" => match it.next() {
+                Some(t) => a.switch = Some(t),
+                None => {
+                    eprintln!("uso: kalkan-rs --set-theme <tema>");
+                    std::process::exit(2);
+                }
+            },
+            "--next-theme" => a.switch = Some("@next".into()),
+            "--previous-theme" | "--prev-theme" => a.switch = Some("@previous".into()),
             "--autostart" => {
                 a.autostart = match it.next().as_deref() {
                     Some("on") | Some("true") | Some("1") => Some(true),
@@ -145,7 +158,7 @@ fn parse_args() -> Args {
 /// Em release o binário é GUI (sem console). Se foi iniciado de um terminal,
 /// reaproveita o console do pai para que `--help`/`--preview` imprimam algo.
 fn attach_parent_console() {
-    #[cfg(not(debug_assertions))]
+    #[cfg(all(windows, not(debug_assertions)))]
     unsafe {
         use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
         let _ = AttachConsole(ATTACH_PARENT_PROCESS);
@@ -153,6 +166,7 @@ fn attach_parent_console() {
 }
 
 /// Garante instância única (dois processos disputando a COM3 travam o display).
+#[cfg(windows)]
 fn single_instance() -> bool {
     use windows::core::w;
     use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
@@ -164,6 +178,20 @@ fn single_instance() -> bool {
         std::mem::forget(h);
         !exists
     }
+}
+
+/// Linux: trava exclusiva (flock) em $XDG_RUNTIME_DIR, liberada sozinha se o processo morrer.
+#[cfg(target_os = "linux")]
+fn single_instance() -> bool {
+    use std::os::fd::AsRawFd;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let Ok(f) = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join("kalkan-rs.lock")) else {
+        return true;
+    };
+    let ok = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0;
+    // Mantém o arquivo (e a trava) aberto até o fim do processo.
+    std::mem::forget(f);
+    ok
 }
 
 fn main() {
@@ -182,9 +210,31 @@ fn main() {
         cfg.save();
         kalkan_rs::autostart::sync(on);
         match kalkan_rs::autostart::registered_command() {
-            Some(c) => println!("iniciar com o Windows: ligado ({c})"),
-            None => println!("iniciar com o Windows: desligado"),
+            Some(c) => println!("iniciar com o sistema: ligado ({c})"),
+            None => println!("iniciar com o sistema: desligado"),
         }
+        return;
+    }
+
+    if let Some(target) = args.switch {
+        // Grava o tema ativo; o serviço em execução aplica em ~1 s. Pensado para
+        // atalhos do ambiente gráfico (KDE/GNOME/Hyprland) e scripts.
+        let themes = cfg.list_themes();
+        let name = match target.as_str() {
+            "@next" | "@previous" if !themes.is_empty() => {
+                let cur = themes.iter().position(|t| *t == cfg.active_theme).unwrap_or(0);
+                let n = themes.len();
+                themes[if target == "@next" { (cur + 1) % n } else { (cur + n - 1) % n }].clone()
+            }
+            t if themes.iter().any(|x| x == t) => t.to_string(),
+            t => {
+                eprintln!("tema '{t}' não existe. Disponíveis: {}", themes.join(", "));
+                std::process::exit(1);
+            }
+        };
+        cfg.active_theme = name.clone();
+        cfg.save();
+        println!("tema ativo: {name}");
         return;
     }
 
@@ -239,7 +289,7 @@ fn main() {
         let rot = cfg.rotation_index();
         std::thread::Builder::new()
             .name("driver".into())
-            .spawn(move || lcd_comm::run_driver_thread(dll, frames, drv_rx, status, bright, rot))
+            .spawn(move || driver::run_driver_thread(dll, frames, drv_rx, status, bright, rot))
             .expect("thread do driver")
     };
 

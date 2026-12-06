@@ -32,7 +32,12 @@ impl FontStore {
         }
         let mut s = Self { search, loaded: HashMap::new(), fallbacks: Vec::new() };
         // Cadeia de fallback para glifos ausentes (símbolos ▶ ° etc).
-        for f in ["segoeui.ttf", "seguisym.ttf", "arial.ttf"] {
+        let chain: &[&str] = if cfg!(windows) {
+            &["segoeui.ttf", "seguisym.ttf", "arial.ttf"]
+        } else {
+            &["NotoSans-Regular.ttf", "DejaVuSans.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf", "LiberationSans-Regular.ttf"]
+        };
+        for f in chain {
             if let Some(font) = s.load(f) {
                 s.fallbacks.push(font);
             }
@@ -60,6 +65,22 @@ impl FontStore {
                 }
             }
         }
+        // Linux: fontes do sistema, com equivalentes livres para as fontes do Windows
+        // usadas nos temas (Segoe UI, Bahnschrift…).
+        #[cfg(target_os = "linux")]
+        {
+            let idx = system_fonts();
+            let mut wanted = vec![name.to_lowercase()];
+            wanted.extend(linux_substitutes(name).iter().map(|s| s.to_lowercase()));
+            for w in wanted {
+                if let Some(p) = idx.get(&w) {
+                    if let Some(f) = std::fs::read(p).ok().and_then(|b| FontArc::try_from_vec(b).ok()) {
+                        self.loaded.insert(name.to_string(), f.clone());
+                        return Some(f);
+                    }
+                }
+            }
+        }
         None
     }
 
@@ -77,6 +98,53 @@ impl FontStore {
 
     pub fn fallbacks(&self) -> &[FontArc] {
         &self.fallbacks
+    }
+}
+
+/// Índice nome-do-arquivo (minúsculo) → caminho das fontes do sistema.
+#[cfg(target_os = "linux")]
+fn system_fonts() -> &'static HashMap<String, PathBuf> {
+    static IDX: std::sync::OnceLock<HashMap<String, PathBuf>> = std::sync::OnceLock::new();
+    IDX.get_or_init(|| {
+        let mut idx = HashMap::new();
+        let mut dirs: Vec<PathBuf> = vec!["/usr/share/fonts".into(), "/usr/local/share/fonts".into()];
+        if let Some(h) = std::env::var_os("HOME") {
+            let h = PathBuf::from(h);
+            dirs.push(h.join(".local/share/fonts"));
+            dirs.push(h.join(".fonts"));
+        }
+        let mut stack = dirs;
+        while let Some(d) = stack.pop() {
+            for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if let Some(n) = p.file_name().and_then(|n| n.to_str()) {
+                    let l = n.to_lowercase();
+                    if l.ends_with(".ttf") || l.ends_with(".otf") {
+                        idx.entry(l).or_insert(p);
+                    }
+                }
+            }
+        }
+        idx
+    })
+}
+
+/// Equivalentes livres (Noto/DejaVu/Liberation) para fontes do Windows.
+#[cfg(target_os = "linux")]
+fn linux_substitutes(name: &str) -> &'static [&'static str] {
+    match name.to_lowercase().as_str() {
+        "segoeui.ttf" | "segoeuivf.ttf" | "seguivar.ttf" => &["NotoSans-Regular.ttf", "DejaVuSans.ttf"],
+        "segoeuil.ttf" | "segoeuisl.ttf" => &["NotoSans-Light.ttf", "DejaVuSans-ExtraLight.ttf", "NotoSans-Regular.ttf"],
+        "seguisb.ttf" => &["NotoSans-SemiBold.ttf", "NotoSans-Medium.ttf", "DejaVuSans-Bold.ttf"],
+        "segoeuib.ttf" => &["NotoSans-Bold.ttf", "DejaVuSans-Bold.ttf"],
+        "bahnschrift.ttf" => &["DejaVuSansCondensed.ttf", "NotoSans-Regular.ttf"],
+        "seguisym.ttf" | "seguiemj.ttf" => &["NotoSansSymbols2-Regular.ttf", "DejaVuSans.ttf"],
+        "consola.ttf" | "consolab.ttf" | "cascadiamono.ttf" => &["DejaVuSansMono.ttf", "NotoSansMono-Regular.ttf"],
+        "arial.ttf" => &["LiberationSans-Regular.ttf", "DejaVuSans.ttf"],
+        "arialbd.ttf" => &["LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf"],
+        _ => &["NotoSans-Regular.ttf", "DejaVuSans.ttf"],
     }
 }
 

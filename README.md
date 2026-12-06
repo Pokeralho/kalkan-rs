@@ -13,7 +13,7 @@
   <a href="https://github.com/Pokeralho/kalkan-rs/releases/latest"><img src="https://img.shields.io/github/v/release/Pokeralho/kalkan-rs?style=flat-square&label=release" alt="Latest release" /></a>
   <a href="https://github.com/Pokeralho/kalkan-rs/releases"><img src="https://img.shields.io/github/downloads/Pokeralho/kalkan-rs/total?style=flat-square" alt="Downloads" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-informational?style=flat-square" alt="Windows 10/11 x64" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-informational?style=flat-square" alt="Windows and Linux x64" />
   <img src="https://img.shields.io/badge/rust-stable-orange?style=flat-square" alt="Rust stable" />
 </p>
 
@@ -40,11 +40,13 @@
 ## Hardware
 
 Built for the **Kalkan Aura LCD 240** water cooler, whose pump block carries a 320×240 display
-(USB `VID 0x1B80` / `PID 0xB550`, exposed by Windows as a serial COM port). The same display and protocol are used
+(USB `VID 0x1B80` / `PID 0xB550`, exposed as a serial port: a COM port on Windows, `/dev/ttyACM*` on Linux). The same display and protocol are used
 by GAMDIAS ZEUS CAST software, so other coolers that ship with the same `LcdComm.dll` should work too, but only the
 Kalkan Aura LCD 240 has been tested.
 
 ## Install
+
+### Windows
 
 1. Download `Kalkan-RS-x.y.z-win-x64.zip` from the [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest)
    and extract it anywhere (for example `C:\Tools\Kalkan-RS`).
@@ -60,6 +62,58 @@ If the official Kalkan software also starts with Windows, disable it there, sinc
 
 Requirements: Windows 10 or 11, 64-bit. Kalkan Studio uses WebView2, which ships with Windows 11 (on Windows 10,
 install the [Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Studio does not open).
+
+### Linux
+
+Tested on CachyOS (Arch) with KDE Plasma on Wayland. The prebuilt package needs glibc 2.43 or newer (current Arch, CachyOS, Fedora and other rolling distros); on older distros, [build from source](#building-from-source). On Linux, Kalkan-RS has a **native driver**: it speaks the
+display protocol directly over `/dev/ttyACM*`, so no vendor DLL or official software is needed.
+
+1. Install the runtime dependencies:
+
+   ```bash
+   # Arch / CachyOS / Manjaro
+   sudo pacman -S --needed webkit2gtk-4.1 gtk3 libayatana-appindicator ffmpeg noto-fonts ttf-dejavu
+   # Debian / Ubuntu (building from source)
+   sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 ffmpeg fonts-noto fonts-dejavu
+   ```
+
+   `ffmpeg` is only used for video backgrounds.
+2. Download `Kalkan-RS-x.y.z-linux-x86_64.tar.gz` from the
+   [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest), extract it and run the installer:
+
+   ```bash
+   tar xzf Kalkan-RS-*-linux-x86_64.tar.gz
+   cd Kalkan-RS-*-linux-x86_64
+   ./install.sh
+   ```
+
+   It installs to `~/.local/share/kalkan-rs`, links `kalkan-rs` and `kalkan-studio` into `~/.local/bin` and adds both
+   to the application menu. The only step that asks for `sudo` is the udev rule
+   (`/etc/udev/rules.d/70-kalkan-rs.rules`), which gives the logged-in user access to the display and stops
+   ModemManager from probing it. Replug the cooler's USB cable (or reboot) once after the first install.
+3. Run `kalkan-rs` (or open **Kalkan-RS** from the menu). Enable start on login with `kalkan-rs --autostart on`
+   or from the tray menu; it writes `~/.config/autostart/kalkan-rs.desktop`.
+
+To remove it, run `./uninstall.sh` (add `--purge` to also delete your config and themes).
+
+Differences from Windows:
+
+- **Telemetry** comes from hwmon (`k10temp`/`zenpower`/`coretemp`), RAPL, NVML (NVIDIA) or amdgpu sysfs and
+  `/proc/diskstats`. CPU watts need read access to RAPL, which recent kernels restrict to root.
+- **Music mode** reads any MPRIS player (Spotify, Firefox, Chromium, VLC, mpv with mpv-mpris...).
+- **Global hotkeys** are not available on Wayland. Bind the commands below to shortcuts in your desktop settings
+  (KDE: System Settings > Shortcuts > Custom Shortcuts) instead:
+
+  ```bash
+  kalkan-rs --next-theme
+  kalkan-rs --previous-theme
+  kalkan-rs --set-theme dark_hub
+  ```
+
+- **Program triggers** work by process name (`steam`, `obs`; `.exe` names also match). Wayland does not expose the
+  foreground window, so "only in foreground" triggers behave as "while running".
+- Windows font names used by themes (Segoe UI, Bahnschrift, Consolas...) are mapped to Noto, DejaVu and Liberation.
+- On NVIDIA, Studio sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` to avoid a blank WebKitGTK window.
 
 ---
 
@@ -92,14 +146,15 @@ install the [Evergreen runtime](https://developer.microsoft.com/microsoft-edge/w
 
 ### Telemetry
 - **CPU**: total and per-core usage, effective clock, temperature, power.
-- **GPU**: temperature, usage, clock, VRAM and fan through D3DKMT (NVIDIA, AMD and Intel, no vendor library loaded).
+- **GPU**: temperature, usage, clock, VRAM and fan through D3DKMT on Windows (NVIDIA, AMD and Intel, no vendor library loaded).
   NVML is optional for power draw and fan percentage.
 - **Memory, disk, network**, media session and weather ([Open-Meteo](https://open-meteo.com), off by default).
 - Values that Windows does not expose without a kernel driver (Tdie, CPU watts, GPU hotspot) are read from
   LibreHardwareMonitor when it is running, and shown as unavailable otherwise, never estimated.
+- On Linux: hwmon, RAPL, NVML or amdgpu sysfs (see [Linux](#linux)).
 
 ### Media backgrounds
-- MP4 / H.264 / HEVC decoded by Windows Media Foundation, animated GIF / WebP / APNG cached in memory,
+- MP4 / H.264 / HEVC decoded by Windows Media Foundation (ffmpeg on Linux), animated GIF / WebP / APNG cached in memory,
   static images, solid colors and album art.
 
 ---
@@ -213,20 +268,22 @@ About 85% of the CPU spent on animated backgrounds is the Windows USB serial dri
 
 ## Building from source
 
-Requires stable [Rust](https://rustup.rs) with the MSVC toolchain.
+Requires stable [Rust](https://rustup.rs) 1.90 or newer (MSVC toolchain on Windows).
+On Linux, also install the development packages for WebKitGTK 4.1, GTK 3 and libayatana-appindicator
+(`webkit2gtk-4.1 gtk3 libayatana-appindicator` on Arch; the `-dev` variants on Debian/Ubuntu).
 
 ```bash
 cargo build --release --workspace
 cargo test --release -p kalkan-rs
 ```
 
-This produces `target\release\kalkan-rs.exe` (service) and `target\release\kalkan-studio.exe` (editor). Keep both
-next to the `assets\` folder. Architecture notes: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+This produces `kalkan-rs` (service) and `kalkan-studio` (editor) in `target/release/` (`.exe` on Windows). Keep both
+next to the `assets/` folder. Architecture notes: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 Changes per version: [CHANGELOG.md](./CHANGELOG.md).
 
 ## Disclaimer
 
 Independent project, not affiliated with Kalkan or GAMDIAS. It does not include or redistribute any vendor file;
-it uses the `LcdComm.dll` already installed by the official software. Use at your own risk.
+on Windows it uses the `LcdComm.dll` already installed by the official software. Use at your own risk.
 
 Released under the [MIT license](./LICENSE).

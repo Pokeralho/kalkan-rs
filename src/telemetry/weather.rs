@@ -4,9 +4,6 @@
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use windows::core::HSTRING;
-use windows::Foundation::Uri;
-use windows::Web::Http::HttpClient;
 
 #[derive(Debug, Clone, Default)]
 pub struct Weather {
@@ -40,9 +37,8 @@ fn fetch(lat: f64, lon: f64) -> anyhow::Result<Weather> {
         "https://api.open-meteo.com/v1/forecast?latitude={lat:.3}&longitude={lon:.3}\
          &current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m"
     );
-    let client = HttpClient::new()?;
-    let body = client.GetStringAsync(&Uri::CreateUri(&HSTRING::from(url))?)?.get()?;
-    let v: serde_json::Value = serde_json::from_str(&body.to_string_lossy())?;
+    let body = super::http::Http::new()?.get_string(&url)?;
+    let v: serde_json::Value = serde_json::from_str(&body)?;
     let c = &v["current"];
     Ok(Weather {
         temp: c["temperature_2m"].as_f64().unwrap_or(f64::NAN),

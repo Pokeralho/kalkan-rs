@@ -381,6 +381,20 @@ fn activate_theme(state: State<AppState>, id: String) -> CmdResult<()> {
     Ok(())
 }
 
+/// Linux: o serviço mantém uma trava (flock) em $XDG_RUNTIME_DIR/kalkan-rs.lock.
+#[cfg(target_os = "linux")]
+fn daemon_running() -> bool {
+    use std::os::fd::AsRawFd;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let Ok(f) = std::fs::OpenOptions::new().read(true).open(dir.join("kalkan-rs.lock")) else { return false };
+    let free = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0;
+    if free {
+        unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_UN) };
+    }
+    !free
+}
+
+#[cfg(windows)]
 fn daemon_running() -> bool {
     use windows::core::w;
     use windows::Win32::Foundation::CloseHandle;
@@ -403,9 +417,9 @@ fn start_daemon() -> CmdResult<bool> {
     }
     let exe = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("kalkan-rs.exe")))
+        .and_then(|p| p.parent().map(|d| d.join(if cfg!(windows) { "kalkan-rs.exe" } else { "kalkan-rs" })))
         .filter(|p| p.is_file())
-        .ok_or("kalkan-rs.exe não encontrado ao lado do Studio")?;
+        .ok_or("kalkan-rs não encontrado ao lado do Studio")?;
     std::process::Command::new(exe).current_dir(Config::base_dir()).spawn().map_err(err)?;
     Ok(true)
 }
@@ -416,6 +430,12 @@ fn daemon_status() -> bool {
 }
 
 fn main() {
+    // Linux + NVIDIA: o renderizador DMABUF do WebKitGTK costuma abrir a janela em
+    // branco (ou fechar) no Wayland. Desligá-lo é o contorno padrão dos apps Tauri.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::path::Path::new("/proc/driver/nvidia").exists() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     let cfg = Config::load();
     let hub = Arc::new(TelemetryHub::default());
     telemetry::spawn(hub.clone(), telemetry::Options::from_config(&cfg));

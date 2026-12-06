@@ -1,0 +1,5 @@
+# Precisa rodar antes do 73-seat-late.rules (que aplica o uaccess): por isso o "70-".
+# Kalkan Aura LCD 240 (display USB 1b80:b550, porta /dev/ttyACM*).
+# Dá acesso ao usuário da sessão ativa (uaccess) e impede o ModemManager de
+# sondar a porta, o que atrapalharia o protocolo do display.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1b80", ATTRS{idProduct}=="b550", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"

@@ -1,8 +1,9 @@
-//! Ícone na bandeja do Windows com menu de temas, brilho, rotação e modo silencioso.
-//! Roda na thread principal, que mantém o loop de mensagens Win32.
+//! Ícone na bandeja com menu de temas, brilho, rotação e modo silencioso.
+//! Roda na thread principal: loop de mensagens Win32 no Windows, loop do GTK
+//! (AppIndicator/StatusNotifier) no Linux.
 
 use crate::config::Config;
-use crate::driver::lcd_comm::DriverStatus;
+use crate::driver::DriverStatus;
 use crate::driver::DriverCmd;
 use crate::renderer::engine::RenderCmd;
 use anyhow::Result;
@@ -12,8 +13,11 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+#[cfg(windows)]
 use windows::core::{w, HSTRING};
+#[cfg(windows)]
 use windows::Win32::UI::Shell::ShellExecuteW;
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, PostQuitMessage, SetTimer, TranslateMessage, MSG, SW_SHOWNORMAL, WM_HOTKEY, WM_TIMER,
 };
@@ -135,7 +139,7 @@ impl Tray {
         let flip_h = CheckMenuItem::new("Espelhar horizontalmente", true, cfg.flip_horizontal, None);
         actions.insert(flip_h.id().clone(), Action::FlipH);
         rot_menu.append_items(&[&PredefinedMenuItem::separator(), &flip_v, &flip_h])?;
-        let autostart_item = CheckMenuItem::new("Iniciar com o Windows", true, cfg.autostart, None);
+        let autostart_item = CheckMenuItem::new(if cfg!(windows) { "Iniciar com o Windows" } else { "Iniciar com o sistema" }, true, cfg.autostart, None);
         actions.insert(autostart_item.id().clone(), Action::Autostart);
         let music_item = CheckMenuItem::new("Modo música automático", true, cfg.music_mode, None);
         actions.insert(music_item.id().clone(), Action::Music);
@@ -233,6 +237,14 @@ impl Tray {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    fn open(path: &std::path::Path) {
+        if let Err(e) = std::process::Command::new("xdg-open").arg(path).spawn() {
+            log::warn!("xdg-open: {e}");
+        }
+    }
+
+    #[cfg(windows)]
     fn open(path: &std::path::Path) {
         unsafe {
             ShellExecuteW(None, w!("open"), &HSTRING::from(path.as_os_str()), None, None, SW_SHOWNORMAL);
@@ -308,19 +320,33 @@ impl Tray {
     }
 
     fn launch_studio() {
-        let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("kalkan-studio.exe")));
+        let name = if cfg!(windows) { "kalkan-studio.exe" } else { "kalkan-studio" };
+        let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(name)));
         match exe.filter(|p| p.is_file()) {
             Some(p) => {
                 if let Err(e) = std::process::Command::new(&p).current_dir(Config::base_dir()).spawn() {
                     log::error!("falha ao abrir o Studio: {e}");
                 }
             }
-            None => log::error!("kalkan-studio.exe não encontrado ao lado do kalkan-rs.exe"),
+            None => log::error!("{name} não encontrado ao lado do kalkan-rs"),
         }
     }
 
     /// Processa um clique de menu. Retorna `false` para encerrar.
+    /// Linux: não há API padrão de atalho global no Wayland. Os atalhos são
+    /// configurados no ambiente gráfico chamando `kalkan-rs --next-theme` etc.
+    #[cfg(target_os = "linux")]
+    fn register_hotkeys(&mut self) {
+        if self.cfg.triggers.iter().any(|t| t.kind == "hotkey" && !t.disabled) {
+            log::info!(
+                "gatilhos de atalho: no Linux, crie o atalho no seu ambiente (KDE/GNOME/Hyprland) com o comando \
+                 `kalkan-rs --set-theme <tema>` ou `kalkan-rs --next-theme`"
+            );
+        }
+    }
+
     /// (Re)registra os atalhos globais dos gatilhos `hotkey`.
+    #[cfg(windows)]
     fn register_hotkeys(&mut self) {
         use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_NOREPEAT};
         unsafe {
@@ -346,6 +372,7 @@ impl Tray {
         }
     }
 
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     fn on_hotkey(&mut self, id: i32) {
         let Some(target) = self.hotkeys.iter().find(|(i, _)| *i == id).map(|(_, t)| t.clone()) else { return };
         let themes = self.cfg.list_themes();
@@ -450,6 +477,38 @@ fn config_mtime() -> Option<std::time::SystemTime> {
 }
 
 /// Bloqueia a thread principal no loop de mensagens até o usuário escolher "Sair".
+/// Linux: loop do GTK (o tray-icon usa AppIndicator/StatusNotifierItem).
+#[cfg(target_os = "linux")]
+pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>) -> Result<Config> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    gtk::init()?;
+    let tray = Rc::new(RefCell::new(Tray::new(cfg, render, driver, status)?));
+    tray.borrow_mut().update_tooltip();
+    tray.borrow_mut().register_hotkeys();
+    let t = tray.clone();
+    let mut ticks = 0u32;
+    gtk::glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+        let mut tr = t.borrow_mut();
+        while let Ok(ev) = MenuEvent::receiver().try_recv() {
+            if !tr.handle(&ev.id) {
+                gtk::main_quit();
+                return gtk::glib::ControlFlow::Break;
+            }
+        }
+        ticks += 1;
+        if ticks % 10 == 0 {
+            tr.poll_external_config();
+            tr.update_tooltip();
+        }
+        gtk::glib::ControlFlow::Continue
+    });
+    gtk::main();
+    let cfg = tray.borrow().cfg.clone();
+    Ok(cfg)
+}
+
+#[cfg(windows)]
 pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>) -> Result<Config> {
     let mut tray = Tray::new(cfg, render, driver, status)?;
     tray.update_tooltip();
