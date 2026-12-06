@@ -6,14 +6,18 @@
 //! Uma thread dedicada mantém uma fila de pré-buffer e faz loop contínuo
 //! reposicionando o reader no início ao chegar ao fim do stream.
 
+#[cfg(windows)]
 use super::cover_size;
 use crate::driver::{HEIGHT, PIXELS, WIDTH};
 use anyhow::{Context, Result};
 use crossbeam_channel::{bounded, Receiver, Sender, TryRecvError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+#[cfg(windows)]
 use windows::core::{GUID, HSTRING, PROPVARIANT};
+#[cfg(windows)]
 use windows::Win32::Media::MediaFoundation::*;
+#[cfg(windows)]
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
 /// Frames pré-decodificados na fila (~300 KB cada).
@@ -42,6 +46,7 @@ impl VideoPlayer {
         std::thread::Builder::new()
             .name("video-decoder".into())
             .spawn(move || {
+                #[cfg(windows)]
                 unsafe {
                     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
                     if let Err(e) = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET) {
@@ -52,6 +57,7 @@ impl VideoPlayer {
                 if let Err(e) = decode(&p, &tx, &recycle_rx) {
                     log::error!("vídeo {}: {e:#}", p.display());
                 }
+                #[cfg(windows)]
                 unsafe {
                     let _ = MFShutdown();
                     CoUninitialize();
@@ -96,12 +102,14 @@ impl VideoPlayer {
     }
 }
 
+#[cfg(windows)]
 struct Layout {
     w: u32,
     h: u32,
     stride: i32,
 }
 
+#[cfg(windows)]
 unsafe fn current_layout(reader: &IMFSourceReader, stream: u32) -> Result<Layout> {
     let cur = reader.GetCurrentMediaType(stream)?;
     let fs = cur.GetUINT64(&MF_MT_FRAME_SIZE)?;
@@ -110,6 +118,7 @@ unsafe fn current_layout(reader: &IMFSourceReader, stream: u32) -> Result<Layout
     Ok(Layout { w, h, stride })
 }
 
+#[cfg(windows)]
 fn decode(path: &PathBuf, tx: &Sender<VFrame>, recycle: &Receiver<Vec<u32>>) -> Result<()> {
     unsafe {
         let mut attrs: Option<IMFAttributes> = None;
@@ -204,6 +213,7 @@ fn decode(path: &PathBuf, tx: &Sender<VFrame>, recycle: &Receiver<Vec<u32>>) -> 
     }
 }
 
+#[cfg(windows)]
 /// Copia o centro do frame RGB32 (X8R8G8B8) para 320x240 0x00RRGGBB.
 unsafe fn crop_into(dst: &mut [u32], src: *const u8, len: usize, l: &Layout) {
     let abs_stride = l.stride.unsigned_abs() as usize;
@@ -225,4 +235,45 @@ unsafe fn crop_into(dst: &mut [u32], src: *const u8, len: usize, l: &Layout) {
             *d = *s & 0x00FF_FFFF;
         }
     }
+}
+
+/// Linux: o `ffmpeg` do sistema decodifica, escala (cover) e recorta para 320x240,
+/// entregando BGRA cru num pipe. `-stream_loop -1` faz o loop sem emendas; o pipe
+/// cheio (fila de pré-buffer) segura a decodificação no ritmo da exibição.
+#[cfg(target_os = "linux")]
+fn decode(path: &PathBuf, tx: &Sender<VFrame>, recycle: &Receiver<Vec<u32>>) -> Result<()> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    const FPS: u32 = 30;
+    let vf = format!(
+        "fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:flags=bicubic,crop={WIDTH}:{HEIGHT}"
+    );
+    let mut child = Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-stream_loop", "-1", "-i"])
+        .arg(path)
+        .args(["-an", "-vf", &vf, "-pix_fmt", "bgr0", "-f", "rawvideo", "-"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .context("ffmpeg não encontrado (instale o pacote ffmpeg)")?;
+    log::info!("vídeo {}: ffmpeg → {WIDTH}x{HEIGHT} @ {FPS} fps", path.display());
+    let mut out = child.stdout.take().context("stdout do ffmpeg")?;
+    let mut bytes = vec![0u8; PIXELS * 4];
+    let dur = Duration::from_secs_f64(1.0 / FPS as f64);
+    let result = loop {
+        if let Err(e) = out.read_exact(&mut bytes) {
+            break Err(anyhow::anyhow!("ffmpeg terminou: {e}"));
+        }
+        let mut px = recycle.try_recv().unwrap_or_else(|_| vec![0u32; PIXELS]);
+        for (d, c) in px.iter_mut().zip(bytes.chunks_exact(4)) {
+            // bgr0 em little-endian = 0x00RRGGBB
+            *d = u32::from_le_bytes([c[0], c[1], c[2], 0]);
+        }
+        if tx.send(VFrame { px, dur }).is_err() {
+            break Ok(()); // player descartado (troca de tema)
+        }
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    result
 }

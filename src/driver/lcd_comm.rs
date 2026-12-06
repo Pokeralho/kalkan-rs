@@ -10,14 +10,10 @@
 //! uint32_t SetDeviceDegree(uint32_t index, uint32_t degree);
 //! ```
 
-use super::{blank_frame, DriverCmd, Frame565, TripleBuffer, FRAME_BYTES};
+use super::FRAME_BYTES;
 use anyhow::{anyhow, Context, Result};
-use crossbeam_channel::Receiver;
 use libloading::{Library, Symbol};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 /// VID 0x1B80 / PID 0xB550 combinados.
 pub const USB_ID: u32 = 0x1B80_B550;
@@ -131,146 +127,20 @@ impl LcdComm {
     }
 }
 
-/// Status compartilhado com a UI.
-#[derive(Default)]
-pub struct DriverStatus {
-    pub connected: AtomicBool,
-}
-
-/// Loop da thread do driver: consome frames do triple buffer, aplica comandos,
-/// reenvia keep-alive e reconecta automaticamente após desconexão do cabo.
-pub fn run_driver_thread(
-    dll_path: Option<PathBuf>,
-    frames: Arc<TripleBuffer>,
-    cmds: Receiver<DriverCmd>,
-    status: Arc<DriverStatus>,
-    mut brightness: u32,
-    mut rotation: u32,
-) {
-    let lcd = match LcdComm::load(dll_path.as_deref()) {
-        Ok(l) => {
-            log::info!("LcdComm.dll carregada de {}", l.path.display());
-            Some(l)
-        }
-        Err(e) => {
-            log::error!("driver indisponível: {e:#}. Rodando sem hardware.");
-            None
-        }
-    };
-
-    let mut front: Frame565 = blank_frame();
-    let mut have_frame = false;
-    let mut connected = false;
-    let mut failures = 0u32;
-    let mut last_attempt = Instant::now() - Duration::from_secs(60);
-    let mut last_send = Instant::now();
-    let (mut stat_frames, mut stat_time, mut stat_since) = (0u32, Duration::ZERO, Instant::now());
-    let mut stat_cpu = super::thread_cpu_split();
-    let mut last_sent: Frame565 = blank_frame();
-    let mut skipped = 0u32;
-    const KEEPALIVE: Duration = Duration::from_millis(1000);
-    const RETRY: Duration = Duration::from_secs(2);
-
-    loop {
-        // Comandos pendentes
-        while let Ok(cmd) = cmds.try_recv() {
-            match cmd {
-                DriverCmd::Shutdown => {
-                    if let (Some(l), true) = (&lcd, connected) {
-                        // Deixa a tela preta ao sair.
-                        l.play_frame(&blank_frame());
-                    }
-                    return;
-                }
-                DriverCmd::Brightness(b) => {
-                    brightness = b;
-                    if let (Some(l), true) = (&lcd, connected) {
-                        l.set_brightness(b);
-                    }
-                }
-                DriverCmd::Rotation(r) => {
-                    rotation = r;
-                    if let (Some(l), true) = (&lcd, connected) {
-                        l.set_degree(r);
-                    }
-                }
-            }
-        }
-
-        let Some(l) = &lcd else {
-            // Sem hardware: apenas drena os frames para não acumular.
-            frames.take(&mut front, Duration::from_millis(500));
-            continue;
-        };
-
-        if !connected {
-            if last_attempt.elapsed() >= RETRY {
-                last_attempt = Instant::now();
-                if l.connect() {
-                    log::info!("display conectado");
-                    connected = true;
-                    failures = 0;
-                    l.set_brightness(brightness);
-                    l.set_degree(rotation);
-                    status.connected.store(true, Ordering::Relaxed);
-                    if have_frame {
-                        l.play_frame(&front);
-                    }
-                } else {
-                    log::debug!("display não encontrado; nova tentativa em {RETRY:?}");
-                }
-            }
-            if !connected {
-                // Mantém o frame mais recente para enviar assim que reconectar.
-                if frames.take(&mut front, Duration::from_millis(250)) {
-                    have_frame = true;
-                }
-                continue;
-            }
-        }
-
-        let wait = KEEPALIVE.saturating_sub(last_send.elapsed());
-        let mut fresh = frames.take(&mut front, wait);
-        // Quadro idêntico ao último enviado: não gasta USB (o custo de CPU do
-        // envio é quase todo do driver usbser.sys, proporcional aos bytes).
-        if fresh && have_frame && front[..] == last_sent[..] {
-            fresh = false;
-            skipped += 1;
-        }
-        have_frame |= fresh;
-        if !(fresh || (have_frame && last_send.elapsed() >= KEEPALIVE)) {
-            continue;
-        }
-
-        last_send = Instant::now();
-        let ok = l.play_frame(&front);
-        last_sent.copy_from_slice(&front[..]);
-        stat_time += last_send.elapsed();
-        stat_frames += 1;
-        if stat_since.elapsed() >= Duration::from_secs(10) {
-            let cpu = super::thread_cpu_split();
-            let el = stat_since.elapsed().as_secs_f64();
-            log::debug!(
-                "driver: {:.1} fps ({skipped} repetidos ignorados), envio médio {:?}, CPU da thread: kernel {:.2}% + usuário {:.2}% de um núcleo",
-                stat_frames as f64 / el,
-                stat_time / stat_frames.max(1),
-                (cpu.0 - stat_cpu.0).as_secs_f64() / el * 100.0,
-                (cpu.1 - stat_cpu.1).as_secs_f64() / el * 100.0
-            );
-            stat_cpu = cpu;
-            skipped = 0;
-            (stat_frames, stat_time, stat_since) = (0, Duration::ZERO, Instant::now());
-        }
-        if ok {
-            failures = 0;
-        } else {
-            failures += 1;
-            if failures >= 3 {
-                log::warn!("display parou de responder; tentando reconectar");
-                connected = false;
-                status.connected.store(false, Ordering::Relaxed);
-                last_attempt = Instant::now() - RETRY;
-            }
-        }
+impl super::Panel for LcdComm {
+    fn describe(&self) -> String {
+        format!("LcdComm.dll ({})", self.path.display())
+    }
+    fn connect(&mut self) -> bool {
+        LcdComm::connect(self)
+    }
+    fn play_frame(&mut self, frame: &[u8; FRAME_BYTES]) -> bool {
+        LcdComm::play_frame(self, frame)
+    }
+    fn set_brightness(&mut self, value: u32) {
+        LcdComm::set_brightness(self, value);
+    }
+    fn set_degree(&mut self, degree: u32) {
+        LcdComm::set_degree(self, degree);
     }
 }

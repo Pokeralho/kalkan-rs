@@ -1,0 +1,56 @@
+name: release
+
+# Compila os pacotes de Windows e Linux e anexa à release quando ela é publicada.
+# Também pode ser disparado à mão para uma tag já existente.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: v0.6.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release --workspace
+      - name: Test
+        run: cargo test --release -p kalkan-rs
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          $zip = "Kalkan-RS-$v-win-x64.zip"
+          $dir = "dist"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item target/release/kalkan-rs.exe, target/release/kalkan-studio.exe $dir
+          Copy-Item README.md, README.pt-BR.md, LICENSE, CHANGELOG.md, config.example.toml $dir
+          Copy-Item -Recurse assets "$dir/assets"
+          Compress-Archive -Path "$dir/*" -DestinationPath $zip
+          $lines = foreach ($f in @($zip, "$dir/kalkan-rs.exe", "$dir/kalkan-studio.exe")) {
+            $h = (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower()
+            "$h  $(Split-Path $f -Leaf)"
+          }
+          $lines | Set-Content -Encoding ascii SHA256SUMS-windows.txt
+          Get-Content SHA256SUMS-windows.txt
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          gh release upload $env:TAG "Kalkan-RS-$v-win-x64.zip" SHA256SUMS-windows.txt --clobber

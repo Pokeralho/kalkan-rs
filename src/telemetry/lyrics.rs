@@ -5,9 +5,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use windows::core::HSTRING;
-use windows::Foundation::Uri;
-use windows::Web::Http::HttpClient;
+use super::http::Http;
 
 #[derive(Debug, Clone, Default)]
 pub struct Lyrics {
@@ -87,8 +85,8 @@ fn clean_title(t: &str) -> String {
     s.trim().to_string()
 }
 
-fn http_get(client: &HttpClient, url: &str) -> windows::core::Result<String> {
-    Ok(client.GetStringAsync(&Uri::CreateUri(&HSTRING::from(url))?)?.get()?.to_string_lossy())
+fn http_get(client: &Http, url: &str) -> anyhow::Result<String> {
+    client.get_string(url)
 }
 
 fn from_json(v: &serde_json::Value) -> Option<Lyrics> {
@@ -102,7 +100,7 @@ fn from_json(v: &serde_json::Value) -> Option<Lyrics> {
     Some(Lyrics { lines: plain.lines().map(|l| (0.0, l.trim().to_string())).collect(), synced: false })
 }
 
-fn fetch(client: &HttpClient, q: &Query) -> Option<Lyrics> {
+fn fetch(client: &Http, q: &Query) -> Option<Lyrics> {
     let title = clean_title(&q.title);
     let mut url = format!(
         "https://lrclib.net/api/get?artist_name={}&track_name={}",
@@ -158,13 +156,8 @@ impl LyricsService {
         std::thread::Builder::new()
             .name("lyrics".into())
             .spawn(move || {
-                let client = match HttpClient::new() {
-                    Ok(cl) => {
-                        if let Ok(h) = cl.DefaultRequestHeaders() {
-                            let _ = h.UserAgent().and_then(|ua| ua.TryParseAdd(&HSTRING::from("kalkan-rs (display AIO; letras via LRCLIB)")));
-                        }
-                        cl
-                    }
+                let client = match Http::new() {
+                    Ok(cl) => cl,
                     Err(e) => {
                         log::warn!("letras indisponíveis: {e}");
                         return;

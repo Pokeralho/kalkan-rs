@@ -93,7 +93,7 @@ Um `config.ini` ao lado da DLL com o conteúdo abaixo liga o log interno em `deb
 debug=9
 ```
 
-## Por que manter a DLL
+## Por que manter a DLL (Windows)
 
 Medindo o tempo de CPU da thread do driver separado em kernel e usuário, a 20 fps:
 
@@ -106,3 +106,14 @@ O tempo de kernel é o `usbser.sys` transferindo cerca de 3 MB/s, e cresce com o
 
 - limitar o FPS (`max_fps`, padrão 24);
 - descartar quadros idênticos ao anterior, o que o driver já faz.
+
+## Driver nativo (Linux)
+
+No Linux não existe a DLL, então o protocolo acima foi reimplementado em `src/driver/serial_linux.rs`:
+
+- a porta é a `/dev/ttyACM*` cujo dispositivo USB tem `idVendor=1b80` e `idProduct=b550` (lido em `/sys/class/tty/ttyACM*/device/..`);
+- termios em modo raw 8N1, `O_NONBLOCK` + `poll()` com timeouts, sem thread extra;
+- handshake, envio de quadro e comandos seguem exatamente as seções anteriores;
+- a regra `packaging/linux/70-kalkan-rs.rules` dá acesso ao usuário logado (`uaccess`) e marca a porta com `ID_MM_DEVICE_IGNORE` para o ModemManager não mandar comandos AT ao display.
+
+No hardware de teste, o driver nativo usa cerca de 1,9% de um núcleo em kernel e 0,4% em usuário durante a animação da tela de inicialização.

@@ -6,7 +6,8 @@
 # Tema ativo (pasta em themes_dir)
 active_theme = "dark_hub"
 
-# Inicia o serviço junto com o Windows (HKCU\...\Run, sem administrador)
+# Inicia o serviço junto com o sistema
+# (Windows: HKCU\...\Run, sem administrador; Linux: ~/.config/autostart/kalkan-rs.desktop)
 autostart = false
 
 # Painel
@@ -35,7 +36,7 @@ fonts_dir = "assets/fonts"
 
 # Mídia e telemetria
 anim_cache_mb = 12         # GIF/WebP/APNG maiores que isso são decodificados em streaming
-disk_mount = "C:\\"
+disk_mount = "C:\\"   # no Linux, um ponto de montagem ("/"); "C:\\" vira "/"
 gpu_backend = "auto"       # auto (D3DKMT, leve) | nvml (+watts/fan%, ~19 MB) | pdh
 
 # Clima via Open-Meteo (sem chave). Deixe comentado para desativar.
@@ -46,6 +47,8 @@ gpu_backend = "auto"       # auto (D3DKMT, leve) | nvml (+watts/fan%, ~19 MB) | 
 # kind = "process"   → enquanto o programa estiver aberto (foreground_only = só em foco)
 # kind = "condition" → enquanto a expressão for verdadeira (hold_s / release_s evitam piscar)
 # kind = "hotkey"    → atalho global; theme também aceita "@next" e "@previous"
+#                      (Windows; no Wayland use atalhos do desktop com
+#                      kalkan-rs --next-theme / --previous-theme / --set-theme <pasta>)
 # Gatilhos de programa/condição vencem o modo música; maior priority vence.
 #
 # [[triggers]]

@@ -2,6 +2,23 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.6.0] — 2026-12-06
+
+### Adicionado
+- **Versão para Linux** (x86_64, testada no CachyOS com KDE Plasma em Wayland):
+  - **driver nativo** que fala o protocolo do display direto pela `/dev/ttyACM*`, sem `LcdComm.dll` e sem o software oficial;
+  - telemetria por hwmon (`k10temp`, `zenpower`, `coretemp`), RAPL, NVML ou sysfs do amdgpu e `/proc/diskstats`;
+  - modo música com qualquer player MPRIS (Spotify, Firefox, Chromium, VLC, mpv);
+  - fundos de vídeo via `ffmpeg`;
+  - bandeja via GTK/AppIndicator, iniciar com o sistema por `~/.config/autostart`, instância única por `flock`;
+  - fontes do Windows usadas pelos temas trocadas por Noto, DejaVu e Liberation;
+  - pacote `tar.gz` com `install.sh`/`uninstall.sh`, atalhos no menu e regra udev `70-kalkan-rs.rules`.
+- Linha de comando para trocar o tema do serviço em execução: `--set-theme <pasta>`, `--next-theme` e `--previous-theme` (no Wayland, substituem os atalhos globais).
+
+### Alterado
+- O driver virou uma trait (`Panel`) com uma implementação por sistema; keep-alive, reconexão e descarte de quadros repetidos são comuns aos dois.
+- "Iniciar com o Windows" aparece como "Iniciar com o sistema" no Linux.
+
 ## [0.5.0] — 2026-11-24
 
 ### Adicionado

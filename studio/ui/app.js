@@ -1168,9 +1168,12 @@ async function renderDevice() {
     .seg("Rotação", "rotation", [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]], 0)
     .check("Inverter V", "flip_vertical").check("Espelhar H", "flip_horizontal").check("Silencioso", "silent")
     .range("FPS máx.", "max_fps", { min: 1, max: 30, step: 1, def: 24 })
-    .note("Padrão 24. Fundos animados custam CPU proporcional ao FPS (driver USB do Windows): ~0,30% a 15 fps, ~0,43% a 30 fps. Temas estáticos quase não são afetados.");
-  f.section("Sistema").check("Iniciar com o Windows", "autostart", false)
-    .note("Cria a entrada em <code>HKCU\\…\\Run</code> (só para o seu usuário, sem administrador). Aplicado pelo serviço em ~1 s.");
+    .note("Padrão 24. Fundos animados custam CPU proporcional ao FPS (driver USB do sistema): ~0,30% a 15 fps, ~0,43% a 30 fps. Temas estáticos quase não são afetados.");
+  const linux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
+  f.section("Sistema").check(linux ? "Iniciar com o sistema" : "Iniciar com o Windows", "autostart", false)
+    .note(linux
+      ? "Cria <code>~/.config/autostart/kalkan-rs.desktop</code> (só para o seu usuário). Aplicado pelo serviço em ~1 s."
+      : "Cria a entrada em <code>HKCU\\…\\Run</code> (só para o seu usuário, sem administrador). Aplicado pelo serviço em ~1 s.");
   renderTriggers(root, c, save);
   f.section("Música").check("Modo automático", "music_mode", true)
     .text("Tema da música", "music_theme", { placeholder: "now_playing" })
