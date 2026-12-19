@@ -29,7 +29,7 @@ cargo build --release --workspace
 cargo test --release -p kalkan-rs
 ```
 
-There is no pull-request CI yet: run both commands before proposing a change. A release is published by
+Run both commands before proposing a change (when `.github/workflows/ci.yml` is present, CI runs the same build and tests on every pull request). A release is published by
 `.github/workflows/release.yml` when a GitHub release is created; it builds, tests, zips and uploads the Windows
 package with `SHA256SUMS-windows.txt`.
 
