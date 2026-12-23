@@ -339,6 +339,11 @@ impl Theme {
     /// última chamada) só redesenha o que está em movimento: um título rolando não
     /// refaz a capa, as sombras e a letra a cada quadro.
     pub fn refresh_overlay(&mut self, snap: &Snapshot, dt: f32, fresh: bool) -> bool {
+        self.overlay_at(self.start.elapsed().as_secs_f32(), snap, dt, fresh)
+    }
+
+    /// `t` = segundos desde o início do tema.
+    fn overlay_at(&mut self, t: f32, snap: &Snapshot, dt: f32, fresh: bool) -> bool {
         // Capa da música: fundo desfocado e paleta $album_*.
         if let Background::Album(a) = &mut self.bg {
             a.sync(snap.media_art.as_deref());
@@ -350,7 +355,7 @@ impl Theme {
             let defs = self.defs.clone();
             self.set_widgets(&defs);
         }
-        let env = Env { snap, now: Local::now(), t: self.start.elapsed().as_secs_f32(), t_read: Default::default() };
+        let env = Env { snap, now: Local::now(), t, t_read: Default::default() };
         let ctx = FrameCtx { env, dt, fallbacks: &self.fallbacks };
         // Prefixo estático (painéis, véus, formas fixas) vem do cache.
         if self.static_base.is_none() {
@@ -971,16 +976,14 @@ z = 4
         let mut first = None;
         for step in 0..4u64 {
             // Mesmo instante de animação nos dois.
-            let start = Instant::now() - Duration::from_millis(1000 + step * 170);
-            (a.start, b.start) = (start, start);
-            assert!(a.refresh_overlay(&snap, 0.04, false), "a estrela segue girando");
-            b.update_overlay(&snap, 0.04);
+            let t = 1.0 + step as f32 * 0.17;
+            assert!(a.overlay_at(t, &snap, 0.04, false), "a estrela segue girando");
+            b.overlay_at(t, &snap, 0.04, true);
             a.compose(&mut ca);
             b.compose(&mut cb);
             let far = |x: u32, y: u32| [0, 8, 16].iter().any(|s| ((x >> s) & 0xFF).abs_diff((y >> s) & 0xFF) > 6);
             let bad = ca.pixels.iter().zip(&cb.pixels).filter(|(x, y)| far(**x, **y)).count();
-            // Tolera a borda da estrela: os relógios diferem em microssegundos.
-            assert!(bad < 40, "{bad} pixels diferentes no passo {step}");
+            assert_eq!(bad, 0, "pixels diferentes no passo {step}");
             assert_ne!(first.replace(ca.pixels.clone()), Some(ca.pixels.clone()), "a imagem muda a cada passo");
         }
         let s = a.settled.as_ref().unwrap();
