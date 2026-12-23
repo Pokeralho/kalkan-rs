@@ -24,6 +24,12 @@ music_theme = "now_playing"
 music_return_s = 8
 lyrics = true              # letras sincronizadas via lrclib.net (envia título/artista)
 
+# Horário de descanso: brilho reduzido entre night_from e night_to (0 = tela apagada)
+night_mode = false
+night_from = "23:00"
+night_to = "07:00"
+night_brightness = 10
+
 # Tela de inicialização (tema em splash_dir, editável no Studio)
 splash = true
 splash_ms = 2600
@@ -32,6 +38,10 @@ splash_dir = "assets/splash"
 # Pastas
 themes_dir = "assets/themes"
 fonts_dir = "assets/fonts"
+
+# Driver do display (Windows): "auto" usa o driver nativo e só recorre à LcdComm.dll
+# do software oficial, se instalada, quando o display não responde. "native" e "dll" forçam um deles.
+driver = "auto"
 # dll_path = "C:\\Program Files\\KALKAN\\LcdComm.dll"
 
 # Mídia e telemetria

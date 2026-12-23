@@ -66,10 +66,10 @@ z = 5
 text = "{media_icon} {media_title}"
 font = "bahnschrift.ttf"
 size = 11
-x = 160
+x = 178
 y = 5
 align = "center"
-max_width = 130
+max_width = 126
 color_hex = "#B9A6FF"
 z = 5
 visible_if = "media_playing == 1"

@@ -50,9 +50,8 @@ Kalkan Aura LCD 240 has been tested.
 
 1. Download `Kalkan-RS-x.y.z-win-x64.zip` from the [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest)
    and extract it anywhere (for example `C:\Tools\Kalkan-RS`).
-2. Keep the **official Kalkan software installed** but **closed**. Kalkan-RS talks to the display through the vendor's
-   `LcdComm.dll` (looked up in `C:\Program Files\KALKAN\`), which is not redistributed here, and two programs cannot
-   share the same COM port.
+2. **Close the official Kalkan software** if you have it: two programs cannot use the display at once. It does not need
+   to be installed, because Kalkan-RS has its own display driver.
 3. Run `kalkan-rs.exe`. An icon appears in the system tray; the display shows the boot screen and then the active theme.
 
 To start with Windows, tick **Iniciar com o Windows** in the tray menu (or in Studio, Display tab), or run
@@ -65,7 +64,7 @@ install the [Evergreen runtime](https://developer.microsoft.com/microsoft-edge/w
 
 ### Linux
 
-Tested on CachyOS (Arch) with KDE Plasma on Wayland. The prebuilt package needs glibc 2.43 or newer (current Arch, CachyOS, Fedora and other rolling distros); on older distros, [build from source](#building-from-source). On Linux, Kalkan-RS has a **native driver**: it speaks the
+Tested on CachyOS (Arch) with KDE Plasma on Wayland. The prebuilt package needs glibc 2.39 or newer (Ubuntu 24.04, current Fedora, Arch, CachyOS); on older distros, [build from source](#building-from-source). On Linux, Kalkan-RS has a **native driver**: it speaks the
 display protocol directly over `/dev/ttyACM*`, so no vendor DLL or official software is needed.
 
 1. Install the runtime dependencies:
@@ -120,11 +119,13 @@ Differences from Windows:
 ## Features
 
 ### Display service
-- **Light**: ~22 MB of RAM and ~0.04% CPU with static themes. No .NET, no bundled ffmpeg.
-- **Driver**: triple-buffered frames that never block rendering, keep-alive, automatic reconnection when the USB
+- **Light**: ~22 MB of RAM and ~0.03% CPU with static themes. No .NET, no bundled ffmpeg.
+- **Own display driver**: no vendor DLL or official software needed, and about 7 times less CPU than the vendor's DLL.
+  Triple-buffered frames that never block rendering, keep-alive, automatic reconnection when the USB
   cable comes back, and identical frames are not resent.
-- **Tray menu**: themes, brightness, max FPS, rotation, flip/mirror, silent mode, automatic music mode, start with
-  Windows, reload and a shortcut to Kalkan Studio. Changes made by Studio to `config.toml` are applied within a second.
+- **Tray menu**: display status in plain words (cable, port in use, no answer), themes, brightness, image position,
+  music mode, screen off, start with Windows and a shortcut to Kalkan Studio. Changes made by Studio to `config.toml` are applied within a second.
+- **Rest hours**: dims or turns off the screen during a period of the day.
 - **Boot screen**: an animated Dark Hub snowflake. It is a regular theme and can be edited or replaced.
 
 ### Music mode
@@ -197,10 +198,17 @@ Full reference (in Portuguese): [docs/THEMES.md](./docs/THEMES.md).
 A visual editor (Tauri 2) opened from the tray. The canvas is drawn by the same engine that feeds the display,
 with live telemetry, so what you see is exactly what the cooler shows.
 
+- **Theme gallery** with live thumbnails: use, edit, export, import (`.kalkan`) and delete themes.
+- Plain language by default; formulas and technical settings are behind "show advanced options".
+- Drop a photo, GIF or video on the window, or recolor a whole theme with one slider.
 - Move and resize on the canvas with magnetic guides, edit shape points, reorder, hide and lock layers, undo/redo.
 - Inspector with color picker (alpha), gradient editor, placeholder chips and system font search.
 - Ready-made blocks: full music player, clock, CPU/GPU cards, network graph, liquid gauge.
-- Display settings: brightness, FPS, orientation, boot screen, music mode, lyrics, GPU backend.
+- Display settings: brightness, rest hours, orientation, triggers, boot screen, music mode, lyrics, weather by city.
+
+<p align="center">
+  <img src="./docs/img/studio_gallery.png" width="94%" alt="Theme gallery in Kalkan Studio" />
+</p>
 
 <p align="center">
   <img src="./docs/img/studio_now_playing.png" width="94%" alt="Kalkan Studio editing the Now Playing theme" />
@@ -220,6 +228,8 @@ Guide (in Portuguese): [docs/STUDIO.md](./docs/STUDIO.md).
 | `autostart` | `false` | Start with Windows (current user, no admin) |
 | `[[triggers]]` | — | Theme triggers: `kind = "process"`, `"condition"` or `"hotkey"` (see below) |
 | `brightness` | `80` | Panel brightness (0–100) |
+| `driver` | `"auto"` | `auto` (native, vendor DLL as fallback), `native` or `dll` |
+| `night_mode`, `night_from`, `night_to`, `night_brightness` | `false`, `"23:00"`, `"07:00"`, `10` | Rest hours (`0` = screen off) |
 | `max_fps` | `24` | 1–30. Animated backgrounds cost CPU in proportion to FPS |
 | `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientation (180° matches the Kalkan Aura LCD 240 mounting) |
 | `music_mode` / `music_theme` | `true` / `"now_playing"` | Switch to the music theme while something plays |
@@ -248,7 +258,7 @@ theme = "@next"
 ```
 
 Command line: `--theme <name>`, `--no-tray`, `--autostart on|off`, `--preview <theme> [out.png]`, `--record <theme> <out.gif> [s]`,
-`--list-themes`, `--verbose`.
+`--list-themes`, `--diagnose`, `--bench-display <auto|native|dll> [fps] [s]`, `--verbose`.
 
 ## Performance
 
@@ -256,12 +266,12 @@ Measured on a 16-thread Ryzen with an RTX 5060.
 
 | Scenario | Total CPU | Private RAM |
 |---|---|---|
-| Static theme (clock, telemetry) | ~0.04% | ~19 MB |
-| Music mode (album art, player, lyrics) | ~0.1% | ~23 MB |
-| Animated background, 24 FPS | ~0.3–0.45% | ~22 MB |
+| Static theme (clock, telemetry) | ~0.03% | ~20 MB |
+| Music mode (album art, scrolling title, lyrics) | ~0.26% | ~20 MB |
+| Animated background (GIF at 20 FPS) | ~0.22% | ~23 MB |
 
-About 85% of the CPU spent on animated backgrounds is the Windows USB serial driver (`usbser.sys`) moving
-~3 MB/s, which is why FPS is configurable. The reverse-engineered protocol is documented in
+CPU is counted in cycles for the whole process. In the same measurement, version 0.6.0 (which used the vendor's
+`LcdComm.dll`) took ~0.11% with the static theme and ~0.89% with the animated one. The reverse-engineered protocol is documented in
 [docs/PROTOCOL.md](./docs/PROTOCOL.md).
 
 ---
@@ -284,6 +294,6 @@ Changes per version: [CHANGELOG.md](./CHANGELOG.md).
 ## Disclaimer
 
 Independent project, not affiliated with Kalkan or GAMDIAS. It does not include or redistribute any vendor file;
-on Windows it uses the `LcdComm.dll` already installed by the official software. Use at your own risk.
+the display driver is its own implementation of the protocol, and the vendor's `LcdComm.dll` is only a fallback when already installed. Use at your own risk.
 
 Released under the [MIT license](./LICENSE).

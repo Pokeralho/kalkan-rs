@@ -5,7 +5,7 @@ O Studio é o editor visual de temas, feito em Tauri 2 (WebView2 + Rust). O canv
 <p align="center"><img src="img/studio.png" width="900" alt="Kalkan Studio"></p>
 
 Há duas formas de abrir:
-- pelo menu da bandeja, em **Abrir Kalkan Studio…**;
+- pelo menu da bandeja, em **Personalizar (Kalkan Studio)…**;
 - executando `kalkan-studio.exe`, que precisa estar na mesma pasta do `kalkan-rs.exe` e de `assets\`.
 
 O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só precisa ficar aberto enquanto você edita. O serviço do display continua leve.
@@ -14,17 +14,22 @@ O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só prec
 
 | Área | Função |
 |---|---|
-| **Barra superior** | Escolha de tema, novo/duplicar, desfazer/refazer, encaixe, grade, zoom, status do serviço, **Exibir no display** e **Salvar** |
-| **Adicionar** | Texto, gauge, barra, gráfico, retângulo, elipse, polígono, estrela, forma livre, linha, imagem, painel, **capa**, **letra**, núcleos, floco e mandala |
+| **Temas** | Galeria com miniaturas: usar no display, editar, exportar/importar (`.kalkan`) e excluir (a pasta vai para `assets/themes/.lixeira`) |
+| **Barra superior** | Escolha de tema, novo/duplicar, desfazer/refazer, encaixe, grade, zoom, status do display, **Usar no display** e **Salvar** |
+| **Adicionar** | Texto, medidor, barra, gráfico, retângulo, elipse, polígono, estrela, forma livre, linha, imagem, painel, **capa**, **letra**, núcleos, floco e mandala |
 | **Modelos prontos** | Grupos de camadas pré-montados: **player completo**, relógio, cards de CPU/GPU, rede, música, medidor líquido |
 | **Camadas** | Lista da frente para o fundo: arraste para reordenar; os botões à direita ocultam e travam a camada |
 | **Canvas** | Selecionar, mover, redimensionar e editar pontos |
 | **Propriedades** | Campos do tipo da camada mais a seção **Comportamento**, comum a todas |
-| **Fundo** | Tipo de fundo (incluindo **capa** desfocada), importação de mídia, desfoque, escurecimento, nome do tema, fonte padrão e **paleta** |
-| **Display** | Brilho, FPS, rotação, inverter/espelhar, modo silencioso, **iniciar com o Windows**, **gatilhos** (programa, condição, atalho), **modo música** e letras, tela de inicialização, backend de GPU, clima |
+| **Fundo** | Tipo de fundo (incluindo **capa** desfocada), importação de mídia, desfoque, escurecimento, **troca das cores do tema inteiro**, nome do tema, fonte padrão e **paleta** (avançado) |
+| **Display** | Brilho, rotação, virar a imagem, apagar a tela, **horário de descanso**, **iniciar com o Windows**, **gatilhos** (programa, condição, atalho), **modo música** e letras, tela de inicialização, disco, clima por cidade; FPS, GPU e driver nas opções avançadas |
 | **Dados** | Telemetria ao vivo; clique em um nome para copiar o placeholder |
 
+**Mostrar opções avançadas**, no fim de cada painel, revela fórmulas, paleta, cores por condição e ajustes técnicos. A escolha fica gravada.
+
 ## Edição no canvas
+
+- **Arrastar um arquivo para a janela:** foto ou GIF vira imagem ou fundo; vídeo vira fundo; fonte fica disponível no tema.
 
 - **Selecionar:** clique na camada; a camada sob o cursor recebe um contorno tracejado.
 - **Mover:** arraste. Com **Encaixe** ligado, a camada se alinha às bordas e ao centro da tela e de outras camadas, mostrando guias magenta. Shift trava o movimento em um eixo.
@@ -50,26 +55,26 @@ O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só prec
 - **Números:** arraste o **rótulo** do campo (por exemplo, "X") para a esquerda ou direita para ajustar o valor; Shift multiplica o passo por 10.
 - **Cores:** amostra, campo hex e controle de opacidade (alfa). Nomes da paleta (`$accent`) também são aceitos.
 - **Degradês:** lista de paradas de cor com pré-visualização; use "+ cor" para adicionar.
-- **Métrica:** aceita um nome da lista ou qualquer **expressão** (`ram_used_gb / ram_total_gb * 100`). Detalhes em [THEMES.md](THEMES.md#expressões).
-- **Texto:** clique nos chips para inserir placeholders na posição do cursor, inclusive exemplos com expressão.
+- **Mostrar:** escolha um dado da lista ou "Fórmula personalizada" para usar uma **expressão** (`ram_used_gb / ram_total_gb * 100`). Detalhes em [THEMES.md](THEMES.md#expressões).
+- **Texto:** clique nos chips para inserir um dado na posição do cursor.
 - **Comportamento:**
-  - `Visível se`, que recebe uma condição;
+  - **Aparece**, com situações prontas ou uma condição escrita à mão;
   - opacidade da camada;
   - animação e velocidade;
   - brilho e raio do brilho;
-  - **cores condicionais** (a primeira regra verdadeira vence).
+  - **cores por condição** (avançado; a primeira regra verdadeira vence).
 
-  O link "Reiniciar animações" faz `t` voltar a 0 para você rever entradas e fades.
+  O botão "Rever animações" faz `t` voltar a 0 para você rever entradas e fades.
 
 ## Salvar e exibir
 
 - **Salvar** (Ctrl+S) grava o `theme.toml` e guarda o anterior como `theme.toml.bak`. Se o tema estiver ativo, o display atualiza na hora (hot-reload).
-- **Exibir no display** define o tema como ativo no `config.toml`, e o serviço troca em cerca de 1 s.
+- **Usar no display** salva, liga o Kalkan-RS se ele estiver fechado e define o tema como ativo no `config.toml`, e o serviço troca em cerca de 1 s.
 - **Camadas ocultas** não aparecem na pré-visualização, mas **continuam salvas** no arquivo.
 
 ## Gatilhos
 
-Na aba **Display**, a seção **Gatilhos** cria regras que trocam o tema sozinhas:
+Na aba **Display**, a seção **Trocar de tema sozinho** cria regras que trocam o tema sozinhas:
 
 | Tipo | Quando vale | Campos |
 |---|---|---|
@@ -78,7 +83,7 @@ Na aba **Display**, a seção **Gatilhos** cria regras que trocam o tema sozinha
 | **Atalho** | Ao pressionar a combinação | Clique no campo e pressione as teclas (aceita F13–F24, Ctrl/Alt/Shift/Win) |
 
 - **Prioridade:** quando mais de um gatilho de programa ou de condição vale ao mesmo tempo, vence o de maior prioridade. Esses gatilhos também ficam acima do modo música.
-- **Tempos:** "Ativar após" e "Voltar após" são em segundos e evitam trocas rápidas demais.
+- **Tempos:** "Ativar após" e "Voltar após" (opções avançadas) são em segundos e evitam trocas rápidas demais.
 - **Atalhos:** trocam o tema ativo, como escolher na bandeja, e podem apontar para "Próximo tema" ou "Tema anterior".
 - **Escolha manual:** se você escolher um tema pela bandeja ou por atalho enquanto um gatilho vale, a sua escolha é mantida até esse gatilho terminar.
 

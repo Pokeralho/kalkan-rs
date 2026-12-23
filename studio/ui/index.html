@@ -14,6 +14,7 @@
       <span class="brand-name">Kalkan <b>Studio</b></span>
     </div>
 
+    <button class="btn" id="btnGallery" title="Ver, trocar, importar e excluir temas">Temas</button>
     <div class="theme-picker">
       <select id="themeSelect" title="Tema em edição"></select>
       <button class="icon-btn" id="btnNewTheme" title="Novo tema">＋</button>
@@ -25,7 +26,7 @@
       <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
       <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
       <span class="sep"></span>
-      <button class="toggle" id="btnSnap" title="Encaixe em guias e grade" aria-pressed="true">Encaixe</button>
+      <button class="toggle" id="btnSnap" title="Alinhar sozinho às bordas e às outras camadas" aria-pressed="true">Encaixe</button>
       <button class="toggle" id="btnGrid" title="Mostrar grade" aria-pressed="false">Grade</button>
       <span class="sep"></span>
       <button class="icon-btn" id="btnZoomOut" title="Diminuir zoom">−</button>
@@ -37,7 +38,7 @@
       <span id="daemonPill" class="pill" title="Serviço kalkan-rs">
         <i></i><span>Serviço</span>
       </span>
-      <button class="btn ghost" id="btnActivate" title="Exibir este tema no display">Exibir no display</button>
+      <button class="btn ghost" id="btnActivate" title="Salva e mostra este tema no water cooler">Usar no display</button>
       <button class="btn primary" id="btnSave" title="Salvar (Ctrl+S)">Salvar</button>
     </div>
   </header>
@@ -61,6 +62,7 @@
 
     <!-- ───────────── Palco ───────────── -->
     <section class="stage-wrap" id="stageWrap">
+      <div class="banner hidden" id="banner" role="status"><span></span><button class="btn small"></button></div>
       <div class="stage" id="stage">
         <div class="device" id="device">
           <canvas id="screen" width="320" height="240"></canvas>
@@ -71,7 +73,7 @@
         <span id="stCursor">x — · y —</span>
         <span id="stSel">Nada selecionado</span>
         <span class="grow"></span>
-        <span id="stHint">Arraste para mover · Shift = proporção · Alt+clique remove ponto · duplo clique adiciona ponto</span>
+        <span id="stHint">Clique em um item para editar · arraste para mover · solte aqui uma foto, GIF ou vídeo</span>
         <span id="stFps">— fps</span>
       </footer>
       <div id="toast" class="toast"></div>
@@ -103,8 +105,27 @@
     </form>
   </dialog>
 
+  <dialog id="choice">
+    <div class="dlg-form">
+      <h3></h3>
+      <p></p>
+      <div class="dlg-actions"></div>
+    </div>
+  </dialog>
+
+  <dialog id="gallery" class="gallery">
+    <header>
+      <div><h2 id="galTitle">Temas</h2><p id="galSub"></p></div>
+      <button class="btn ghost" id="galImport">Importar tema…</button>
+      <button class="btn ghost" id="galNew">Criar do zero</button>
+      <button class="icon-btn" id="galClose" title="Fechar (Esc)">✕</button>
+    </header>
+    <div class="cards" id="galCards" tabindex="-1" autofocus></div>
+  </dialog>
+
   <datalist id="fontList"></datalist>
   <datalist id="metricList"></datalist>
+  <datalist id="appList"></datalist>
   <script src="app.js"></script>
 </body>
 </html>

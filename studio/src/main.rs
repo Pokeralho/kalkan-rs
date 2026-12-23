@@ -7,6 +7,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod share;
+
 use kalkan_rs::config::Config;
 use kalkan_rs::renderer::canvas::{rgb565_to_u32, u32_to_rgb565, Canvas};
 use kalkan_rs::renderer::engine::{Theme, ThemeFile};
@@ -140,6 +142,32 @@ fn theme_dir(cfg: &Config, id: &str) -> CmdResult<PathBuf> {
     Ok(cfg.themes_path().join(id))
 }
 
+/// Pasta livre para um tema novo, a partir do nome escolhido.
+fn free_theme_dir(cfg: &Config, name: &str) -> CmdResult<(String, PathBuf)> {
+    let base = slug(name);
+    let mut id = base.clone();
+    let mut n = 2;
+    while cfg.themes_path().join(&id).exists() {
+        id = format!("{base}_{n}");
+        n += 1;
+    }
+    let dir = theme_dir(cfg, &id)?;
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    Ok((id, dir))
+}
+
+/// Nome livre na pasta do tema: `bg.png` diferente do que já existe vira `bg_2.png`.
+fn free_file(dir: &Path, name: &str, same: impl Fn(&Path) -> bool) -> PathBuf {
+    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    let mut dst = dir.join(name);
+    let mut n = 2;
+    while dst.exists() && !same(&dst) {
+        dst = dir.join(format!("{stem}_{n}.{ext}"));
+        n += 1;
+    }
+    dst
+}
+
 fn slug(name: &str) -> String {
     let s: String = name
         .trim()
@@ -190,23 +218,23 @@ fn list_fonts(cfg: &Config) -> Vec<String> {
 
 #[tauri::command]
 fn list_themes(state: State<AppState>) -> Value {
-    let s = state.studio.lock().unwrap();
+    let mut s = state.studio.lock().unwrap();
+    // A bandeja também troca o tema ativo.
+    if let Ok(c) = Config::try_load() {
+        s.cfg = c;
+    }
     let items: Vec<Value> = s
         .cfg
         .list_themes()
         .into_iter()
         .map(|id| {
-            let name = Theme::read_file(&s.cfg.themes_path().join(&id))
-                .ok()
-                .map(|f| f.meta.name)
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| id.clone());
+            let name = s.cfg.theme_name(&id);
             json!({ "id": id, "name": name, "active": id == s.cfg.active_theme })
         })
         .collect();
     let mut items = items;
     if s.cfg.splash_path().join("theme.toml").is_file() {
-        items.push(json!({ "id": SPLASH_ID, "name": "Tela de inicialização (splash)", "active": false, "splash": true }));
+        items.push(json!({ "id": SPLASH_ID, "name": "Tela de inicialização", "active": false, "splash": true }));
     }
     json!(items)
 }
@@ -218,6 +246,7 @@ fn open_theme(state: State<AppState>, id: String) -> CmdResult<Value> {
     let file = Theme::read_file(&dir).map_err(err)?;
     let theme = Theme::from_file(&file, &dir, &s.cfg.fonts_path(), 64 << 20).map_err(err)?;
     let doc = to_doc(&file)?;
+    state.hub.want_apps(theme.uses_apps());
     s.theme = Some(theme);
     s.doc = Some(file);
     s.theme_id = Some(id);
@@ -231,6 +260,7 @@ fn update_doc(state: State<AppState>, doc: Value) -> CmdResult<()> {
     let mut s = state.studio.lock().unwrap();
     let theme = s.theme.as_mut().ok_or("nenhum tema aberto")?;
     theme.apply(&file).map_err(err)?;
+    state.hub.want_apps(theme.uses_apps());
     s.doc = Some(file);
     Ok(())
 }
@@ -285,15 +315,7 @@ fn save_theme(state: State<AppState>, doc: Value) -> CmdResult<String> {
 #[tauri::command]
 fn create_theme(state: State<AppState>, name: String, from: Option<String>) -> CmdResult<String> {
     let s = state.studio.lock().unwrap();
-    let base = slug(&name);
-    let mut id = base.clone();
-    let mut n = 2;
-    while s.cfg.themes_path().join(&id).exists() {
-        id = format!("{base}_{n}");
-        n += 1;
-    }
-    let dir = theme_dir(&s.cfg, &id)?;
-    std::fs::create_dir_all(&dir).map_err(err)?;
+    let (id, dir) = free_theme_dir(&s.cfg, &name)?;
     let mut file = match &from {
         Some(src) => {
             let sdir = theme_dir(&s.cfg, src)?;
@@ -326,11 +348,129 @@ fn import_asset(state: State<AppState>, path: String) -> CmdResult<String> {
     let dir = theme_dir(&s.cfg, &id)?;
     let src = Path::new(&path);
     let name = src.file_name().ok_or("arquivo inválido")?.to_string_lossy().to_string();
-    let dst = dir.join(&name);
-    if src != dst {
-        std::fs::copy(src, &dst).map_err(err)?;
+    if src.parent() == Some(dir.as_path()) {
+        return Ok(name);
     }
-    Ok(name)
+    let bytes = std::fs::read(src).map_err(err)?;
+    store_asset(&dir, &name, &bytes)
+}
+
+fn store_asset(dir: &Path, name: &str, bytes: &[u8]) -> CmdResult<String> {
+    if !share::is_media(name) {
+        return Err("formato não suportado: use uma imagem, GIF, vídeo ou fonte".into());
+    }
+    let dst = free_file(dir, name, |p| {
+        p.metadata().is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(p).is_ok_and(|b| b == bytes)
+    });
+    std::fs::write(&dst, bytes).map_err(err)?;
+    Ok(dst.file_name().unwrap_or_default().to_string_lossy().into_owned())
+}
+
+/// Arquivo arrastado para a janela: conteúdo no corpo, nome no cabeçalho `x-name` (hex UTF-8).
+#[tauri::command]
+fn import_dropped(state: State<AppState>, request: tauri::ipc::Request) -> CmdResult<String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("conteúdo inválido".into()) };
+    let hex = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let raw: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect();
+    let name = String::from_utf8(raw).map_err(err)?;
+    let name = name.rsplit(['/', '\\', ':']).next().unwrap_or_default();
+    let s = state.studio.lock().unwrap();
+    let id = s.theme_id.clone().ok_or("nenhum tema aberto")?;
+    store_asset(&theme_dir(&s.cfg, &id)?, name, bytes)
+}
+
+/// Miniatura 320×240 RGBA de um tema, com a telemetria real.
+#[tauri::command(async)]
+fn theme_thumb(state: State<AppState>, id: String) -> CmdResult<Response> {
+    let cfg = state.studio.lock().unwrap().cfg.clone();
+    let mut theme = Theme::load(&theme_dir(&cfg, &id)?, &cfg.fonts_path(), 16 << 20).map_err(err)?;
+    // Tempo para vídeos abrirem e transições (entrada, capa do álbum) terminarem.
+    theme.update_overlay(&state.hub.get(), 10.0);
+    let start = Instant::now();
+    while start.elapsed().as_millis() < 900 {
+        theme.bg.advance(Instant::now());
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
+    let mut snap = (*state.hub.get()).clone();
+    if !snap.media_active {
+        // Sem música tocando, o tema de música ficaria vazio na galeria.
+        snap.media_title = "Nome da música".into();
+        snap.media_artist = "Artista".into();
+        (snap.media_active, snap.media_playing) = (true, true);
+        (snap.media_position, snap.media_duration) = (Some(83.0), Some(214.0));
+    }
+    theme.update_overlay(&snap, 10.0);
+    let mut canvas = Canvas::new();
+    theme.compose(&mut canvas);
+    Ok(Response::new(canvas.pixels.iter().flat_map(|&p| [(p >> 16) as u8, (p >> 8) as u8, p as u8, 255]).collect::<Vec<u8>>()))
+}
+
+/// Tira o tema da lista. A pasta vai para `.lixeira`, de onde pode ser recuperada.
+#[tauri::command]
+fn delete_theme(state: State<AppState>, id: String) -> CmdResult<()> {
+    let mut s = state.studio.lock().unwrap();
+    let cfg = Config::load();
+    if id == SPLASH_ID || id == cfg.active_theme {
+        return Err("este tema está em uso no display; escolha outro antes de excluir".into());
+    }
+    if id == cfg.music_theme || cfg.triggers.iter().any(|t| t.theme == id) {
+        return Err("este tema é usado pela música ou por um gatilho; troque-o na aba Display antes de excluir".into());
+    }
+    let dir = theme_dir(&cfg, &id)?;
+    let trash = cfg.themes_path().join(".lixeira");
+    std::fs::create_dir_all(&trash).map_err(err)?;
+    let mut dst = trash.join(&id);
+    let mut n = 2;
+    while dst.exists() {
+        dst = trash.join(format!("{id}_{n}"));
+        n += 1;
+    }
+    if s.theme_id.as_deref() == Some(&id) {
+        // Solta os arquivos de mídia antes de mover a pasta.
+        (s.theme, s.doc, s.theme_id) = (None, None, None);
+    }
+    std::fs::rename(&dir, &dst).map_err(err)
+}
+
+#[tauri::command(async)]
+fn export_theme(state: State<AppState>, id: String, path: String) -> CmdResult<()> {
+    let dir = theme_dir(&state.studio.lock().unwrap().cfg, &id)?;
+    share::export(&dir, Path::new(&path)).map_err(err)
+}
+
+#[tauri::command(async)]
+fn import_theme(state: State<AppState>, path: String) -> CmdResult<String> {
+    let cfg = state.studio.lock().unwrap().cfg.clone();
+    let src = Path::new(&path);
+    let (id, dir) = free_theme_dir(&cfg, &src.file_stem().unwrap_or_default().to_string_lossy())?;
+    share::import(src, &dir).map_err(|e| {
+        // A pasta acabou de ser criada por nós.
+        let _ = std::fs::remove_dir_all(&dir);
+        err(e)
+    })?;
+    Ok(id)
+}
+
+/// Programas com janela aberta, para os gatilhos.
+#[tauri::command(async)]
+fn list_apps() -> Vec<Value> {
+    kalkan_rs::triggers::windowed_apps()
+        .into_iter()
+        .filter(|(e, _)| !e.to_lowercase().starts_with("kalkan-"))
+        .map(|(exe, title)| json!({ "exe": exe, "title": title }))
+        .collect()
+}
+
+#[tauri::command(async)]
+fn list_disks() -> Vec<String> {
+    let d = sysinfo::Disks::new_with_refreshed_list();
+    d.iter().map(|d| d.mount_point().display().to_string()).collect()
+}
+
+/// Busca de cidade para o clima; só roda quando o usuário clica em Buscar.
+#[tauri::command(async)]
+fn search_city(name: String) -> CmdResult<Vec<telemetry::weather::Place>> {
+    telemetry::weather::search_city(&name).map_err(err)
 }
 
 /// Reinicia o relógio `t` das animações (para rever entradas/fades).
@@ -359,11 +499,16 @@ fn get_config() -> Value {
     serde_json::to_value(Config::load()).unwrap_or_default()
 }
 
-/// Grava o config.toml; o serviço em execução aplica as mudanças em ~1 s.
+/// Altera só os campos de `patch` no config.toml atual, sem desfazer o que a
+/// bandeja mudou enquanto o Studio estava aberto. O serviço aplica em ~1 s.
 #[tauri::command]
-fn set_config(state: State<AppState>, cfg: Value) -> CmdResult<()> {
-    let c: Config = serde_json::from_value(cfg).map_err(err)?;
+fn patch_config(state: State<AppState>, patch: Map<String, Value>) -> CmdResult<()> {
+    let mut v = serde_json::to_value(Config::load()).map_err(err)?;
+    let obj = v.as_object_mut().ok_or("config inválido")?;
+    obj.extend(patch);
+    let c: Config = serde_json::from_value(v).map_err(err)?;
     c.save();
+    state.hub.set_options(telemetry::Options::from_config(&c));
     state.studio.lock().unwrap().cfg = c;
     Ok(())
 }
@@ -425,11 +570,43 @@ fn start_daemon() -> CmdResult<bool> {
 }
 
 #[tauri::command]
-fn daemon_status() -> bool {
-    daemon_running()
+fn daemon_status() -> Value {
+    let running = daemon_running();
+    let status: Value = std::fs::read_to_string(kalkan_rs::driver::status_path())
+        .ok()
+        .filter(|_| running)
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
+    json!({ "running": running, "state": status["state"], "message": status["message"] })
+}
+
+/// Studio já aberto? Traz a janela dele para a frente.
+#[cfg(windows)]
+fn focus_existing() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    unsafe {
+        let h = CreateMutexW(None, true, w!("Local\\KalkanStudio-SingleInstance"));
+        if GetLastError() != ERROR_ALREADY_EXISTS {
+            // O handle fica aberto até o fim do processo de propósito.
+            std::mem::forget(h);
+            return false;
+        }
+        if let Ok(win) = FindWindowW(None, w!("Kalkan Studio")) {
+            let _ = ShowWindow(win, SW_RESTORE);
+            let _ = SetForegroundWindow(win);
+        }
+        true
+    }
 }
 
 fn main() {
+    #[cfg(windows)]
+    if focus_existing() {
+        return;
+    }
     // Linux + NVIDIA: o renderizador DMABUF do WebKitGTK costuma abrir a janela em
     // branco (ou fechar) no Wayland. Desligá-lo é o contorno padrão dos apps Tauri.
     #[cfg(target_os = "linux")]
@@ -467,7 +644,15 @@ fn main() {
             telemetry,
             restart_animations,
             get_config,
-            set_config,
+            patch_config,
+            import_dropped,
+            theme_thumb,
+            delete_theme,
+            export_theme,
+            import_theme,
+            list_apps,
+            list_disks,
+            search_city,
             activate_theme,
             start_daemon,
             daemon_status,

@@ -134,6 +134,10 @@ impl super::Panel for LcdComm {
     fn connect(&mut self) -> bool {
         LcdComm::connect(self)
     }
+    fn problem(&self) -> super::LinkState {
+        // A DLL só diz "sem aparelho"; a lista de portas do sistema distingue os casos.
+        super::serial::probe().1
+    }
     fn play_frame(&mut self, frame: &[u8; FRAME_BYTES]) -> bool {
         LcdComm::play_frame(self, frame)
     }

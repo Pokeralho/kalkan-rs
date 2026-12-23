@@ -231,13 +231,18 @@ pub struct Env<'a> {
     pub snap: &'a Snapshot,
     pub now: DateTime<Local>,
     pub t: f32,
+    /// Alguma expressão leu `t`: a camada muda a cada quadro.
+    pub t_read: std::cell::Cell<bool>,
 }
 
 impl Env<'_> {
     pub fn get(&self, k: &str) -> Option<f64> {
         use chrono::{Datelike, Timelike};
         Some(match k {
-            "t" => self.t as f64,
+            "t" => {
+                self.t_read.set(true);
+                self.t as f64
+            }
             "hour" => self.now.hour() as f64,
             "minute" => self.now.minute() as f64,
             "second" => self.now.second() as f64,
@@ -1091,6 +1096,15 @@ impl Widget {
     pub fn uses_seconds(&self) -> bool {
         // Condições podem depender do relógio/telemetria: reavaliar a cada segundo.
         self.beh.is_dynamic() || matches!(&self.kind, Kind::Text(t) if t.tpl.uses_seconds)
+    }
+
+    /// Mostra a letra da música, que muda entre as leituras de telemetria.
+    pub fn uses_lyrics(&self) -> bool {
+        match &self.kind {
+            Kind::Lyrics(_) => true,
+            Kind::Text(t) => t.def.text.contains("lyrics_"),
+            _ => false,
+        }
     }
 
     pub fn uses_time(&self) -> bool {

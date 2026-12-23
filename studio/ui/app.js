@@ -29,7 +29,43 @@ const S = {
   hover: -1,
   telemetry: {},
   config: null,
+  adv: localStorage.getItem("adv") === "1", // mostra as opções avançadas
 };
+
+// ───────────────────────── Nomes em linguagem comum ─────────────────────────
+const METRICS = {
+  "Processador": { cpu_temp: "Temperatura (°C)", cpu_usage: "Uso (%)", cpu_clock_ghz: "Velocidade (GHz)", cpu_power: "Consumo (W)" },
+  "Placa de vídeo": { gpu_temp: "Temperatura (°C)", gpu_usage: "Uso (%)", gpu_hotspot: "Ponto mais quente (°C)", gpu_vram_pct: "Memória usada (%)", gpu_vram_used_gb: "Memória usada (GB)", gpu_clock: "Velocidade (MHz)", gpu_power: "Consumo (W)", gpu_fan_pct: "Ventoinha (%)", gpu_fan_rpm: "Ventoinha (RPM)" },
+  "Memória e disco": { ram_pct: "Memória RAM usada (%)", ram_used_gb: "Memória RAM usada (GB)", disk_pct: "Disco ocupado (%)", disk_used_gb: "Disco ocupado (GB)", disk_read_mb: "Leitura do disco (MB/s)", disk_write_mb: "Gravação no disco (MB/s)" },
+  "Internet": { net_down_mb: "Download (MB/s)", net_up_mb: "Upload (MB/s)", net_down_kb: "Download (KB/s)", net_up_kb: "Upload (KB/s)" },
+  "Música": { media_progress: "Progresso da música (%)" },
+  "Clima": { weather_temp: "Temperatura lá fora (°C)", weather_humidity: "Umidade (%)", weather_wind: "Vento (km/h)" },
+};
+const METRIC_NAME = Object.fromEntries(Object.entries(METRICS).flatMap(([g, m]) => Object.entries(m).map(([k, n]) => [k, `${g}: ${n}`])));
+const metricName = (k) => METRIC_NAME[k] || k;
+
+/** Trechos prontos para inserir em textos: [rótulo, código]. */
+const SNIPPETS = [
+  ["Hora", "{time:%H:%M}"], ["Data", "{date:%d/%m/%Y}"], ["Dia da semana", "{weekday}"],
+  ["Temp. do processador", "{cpu_temp:.0}°"], ["Uso do processador", "{cpu_usage:.0}%"],
+  ["Temp. da placa de vídeo", "{gpu_temp:.0}°"], ["Uso da placa de vídeo", "{gpu_usage:.0}%"],
+  ["Memória RAM", "{ram_pct:.0}%"], ["Disco", "{disk_pct:.0}%"], ["Download", "{net_down}"], ["Upload", "{net_up}"],
+  ["Música", "{media_title}"], ["Artista", "{media_artist}"], ["Clima", "{weather_temp:.0}° {weather_desc}"],
+  ["Nome do processador", "{cpu_name}"], ["Nome da placa de vídeo", "{gpu_name}"],
+];
+
+const SNIPPET_NAME = Object.fromEntries(SNIPPETS.map(([n, c]) => [/\w+/.exec(c)[0], n]));
+
+/** Dados que só aparecem em textos prontos, para a lista de camadas. */
+Object.assign(SNIPPET_NAME, {
+  media_icon: "Ícone tocar/pausar", media_album: "Álbum", media_state: "Situação da música", media_position_str: "Tempo da música",
+  media_duration_str: "Duração da música", media_remaining_str: "Tempo restante", lyrics_line: "Letra", lyrics_next: "Próximo verso",
+  lyrics_prev: "Verso anterior", disk_read: "Leitura do disco", disk_write: "Gravação no disco", weather_desc: "Clima", weather_temp: "Temperatura lá fora",
+  gpu_vram_total_gb: "Memória da placa de vídeo", ram_total_gb: "Memória RAM total", disk_total_gb: "Tamanho do disco",
+  gpu_vram_used: "Memória usada da placa de vídeo", ram_used: "Memória RAM usada", ram_total: "Memória RAM total", cpu_clock: "Velocidade do processador",
+});
+
+const VISIBLE = [["", "Sempre"], ["media_active == 1", "Quando há música aberta"], ["media_active == 0", "Quando não há música"], ["cpu_temp >= 80", "Processador a 80 °C ou mais"], ["gpu_temp >= 80", "Placa de vídeo a 80 °C ou mais"], ["hour >= 18 || hour < 6", "À noite (18h às 6h)"]];
 
 // ───────────────────────── Definições de widgets ─────────────────────────
 const ICONS = {
@@ -41,7 +77,7 @@ const SHAPE_ICONS = { rect: "□", ellipse: "○", regular: "⬡", star: "★", 
 const svgIcon = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 const PALETTE = [
   { label: "Texto", icon: svgIcon('<path d="M5 6h14M12 6v13"/>'), make: () => ({ type: "text", text: "Texto {cpu_temp}°", size: 22, x: 160, y: 120, align: "center", valign: "middle", color_hex: "#FFFFFF", font: "segoeui.ttf" }) },
-  { label: "Gauge", icon: svgIcon('<path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/>'), make: () => ({ type: "radial_gauge", metric: "cpu_usage", min: 0, max: 100, center_x: 160, center_y: 120, radius: 48, start_angle: -135, end_angle: 135, stroke_width: 8, color_gradient: ["#22D3EE", "#8B6CFF", "#FF4FD8"], track_color: "#FFFFFF1F", rounded_caps: true, smooth: true }) },
+  { label: "Medidor", icon: svgIcon('<path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/>'), make: () => ({ type: "radial_gauge", metric: "cpu_usage", min: 0, max: 100, center_x: 160, center_y: 120, radius: 48, start_angle: -135, end_angle: 135, stroke_width: 8, color_gradient: ["#22D3EE", "#8B6CFF", "#FF4FD8"], track_color: "#FFFFFF1F", rounded_caps: true, smooth: true }) },
   { label: "Barra", icon: svgIcon('<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M5 12h8"/>'), make: () => ({ type: "bar", metric: "ram_pct", min: 0, max: 100, x: 100, y: 116, width: 120, height: 8, radius: 4, orientation: "horizontal", color_gradient: ["#34D399", "#FBBF24", "#F87171"], track_color: "#FFFFFF1F", smooth: true }) },
   { label: "Gráfico", icon: svgIcon('<path d="M3 17l5-6 4 3 4-7 5 5"/>'), make: () => ({ type: "sparkline", metric: "cpu_usage", x: 60, y: 90, width: 200, height: 60, seconds: 30, min: 0, max: 100, color_hex: "#22D3EE", fill_opacity: 0.25, stroke_width: 1.5 }) },
   { label: "Retângulo", icon: svgIcon('<rect x="4" y="6" width="16" height="12" rx="3"/>'), make: () => shape("rect", { corner_radius: 10, fill: "#8B6CFF55", stroke: "#8B6CFF", stroke_width: 1.5 }) },
@@ -82,13 +118,13 @@ const PRESETS = [
     { type: "text", text: "{time:%H:%M}", font: "segoeuil.ttf", size: 64, x: 160, y: 96, align: "center", valign: "middle", color_hex: "#FFFFFF" },
     { type: "text", text: "{date:%d/%m/%Y}", font: "segoeui.ttf", size: 14, x: 160, y: 140, align: "center", valign: "middle", color_hex: "#9AA4B8" },
   ]},
-  { name: "Card CPU", desc: "gauge + temp", layers: () => [
+  { name: "Processador", desc: "medidor + temperatura", layers: () => [
     { type: "rect", x: 16, y: 40, width: 128, height: 160, radius: 14, color_hex: "#0B0B14CC" },
     PALETTE[1].make(),
     { type: "text", text: "{cpu_temp}°", font: "bahnschrift.ttf", size: 30, x: 80, y: 116, align: "center", valign: "middle", color_hex: "#FFFFFF" },
     { type: "text", text: "CPU {cpu_usage:.0}%", font: "bahnschrift.ttf", size: 12, x: 80, y: 176, align: "center", valign: "middle", color_hex: "#8B8BA6" },
   ].map((l, i) => i === 1 ? Object.assign(l, { center_x: 80, center_y: 116, radius: 46, metric: "cpu_temp", min: 30, max: 95 }) : l) },
-  { name: "Card GPU", desc: "gauge + temp", layers: () => [
+  { name: "Placa de vídeo", desc: "medidor + temperatura", layers: () => [
     { type: "rect", x: 176, y: 40, width: 128, height: 160, radius: 14, color_hex: "#0B0B14CC" },
     Object.assign(PALETTE[1].make(), { center_x: 240, center_y: 116, radius: 46, metric: "gpu_temp", min: 30, max: 90, color_gradient: ["#34D399", "#FBBF24", "#F87171"] }),
     { type: "text", text: "{gpu_temp}°", font: "bahnschrift.ttf", size: 30, x: 240, y: 116, align: "center", valign: "middle", color_hex: "#FFFFFF" },
@@ -118,6 +154,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 function toast(msg, isErr = false) {
   const t = $("#toast");
+  // Um diálogo aberto cobre o resto da página: o aviso precisa estar dentro dele.
+  ([...document.querySelectorAll("dialog[open]")].pop() || $("#stageWrap")).appendChild(t);
   t.textContent = msg;
   t.className = "toast show" + (isErr ? " err" : "");
   clearTimeout(toast._t);
@@ -136,12 +174,44 @@ function ask(title, value = "") {
   });
 }
 
+/** Pergunta com botões. `buttons`: [valor, rótulo, classe]. Esc devolve null. */
+function choose(title, text, buttons) {
+  const dlg = $("#choice");
+  $("h3", dlg).textContent = title;
+  $("p", dlg).textContent = text;
+  return new Promise((res) => {
+    dlg.returnValue = "";
+    $(".dlg-actions", dlg).replaceChildren(...buttons.map(([v, label, cls = "ghost"]) => {
+      const b = document.createElement("button");
+      b.className = `btn ${cls}`; b.textContent = label; b.onclick = () => dlg.close(v);
+      return b;
+    }));
+    dlg.onclose = () => res(dlg.returnValue || null);
+    dlg.showModal();
+  });
+}
+
+/** Alterações pendentes: salva, descarta ou cancela. `true` = pode seguir. */
+async function leaveTheme() {
+  if (!S.dirty) return true;
+  const r = await choose("Salvar as alterações?", `O tema "${S.doc.meta.name || S.themeId}" tem alterações que ainda não foram salvas.`,
+    [["cancel", "Cancelar"], ["discard", "Descartar", "danger"], ["save", "Salvar", "primary"]]);
+  if (r === "save") return save();
+  if (r === "discard") { markDirty(false); return true; }
+  return false;
+}
+
 function layerName(l) {
   switch (l.type) {
-    case "text": return l.text.length > 28 ? l.text.slice(0, 28) + "…" : l.text;
-    case "radial_gauge": return `Gauge · ${l.metric}`;
-    case "bar": return `Barra · ${l.metric}`;
-    case "sparkline": return `Gráfico · ${l.metric}`;
+    case "text": {
+      // Mostra "Hora" em vez de "{time:%H:%M}".
+      const t = l.text.replace(/\{(\w+)[^}]*\}/g, (all, k) => SNIPPET_NAME[k] || METRIC_NAME[k]?.split(": ")[1] || all)
+        .replace(/\{[^}]*\}/g, "Fórmula").replace(/\s*\([^)]*\)|[°%]/g, "");
+      return t.length > 34 ? t.slice(0, 34) + "…" : t;
+    }
+    case "radial_gauge": return `Medidor · ${metricName(l.metric)}`;
+    case "bar": return `Barra · ${metricName(l.metric)}`;
+    case "sparkline": return `Gráfico · ${metricName(l.metric)}`;
     case "image": return `Imagem · ${l.path}`;
     case "rect": return "Painel";
     case "cores": return "Núcleos da CPU";
@@ -149,7 +219,7 @@ function layerName(l) {
     case "lyrics": return "Letra sincronizada";
     case "shape": {
       const n = { rect: "Retângulo", ellipse: "Elipse", regular: `Polígono ${l.sides}`, star: "Estrela", polygon: "Forma livre", line: "Linha" }[l.kind] || l.kind;
-      return l.metric ? `${n} · ${l.metric}` : n;
+      return l.metric ? `${n} · ${METRIC_NAME[l.metric] || "Fórmula"}` : n;
     }
   }
   return l.type;
@@ -198,6 +268,9 @@ function restore(snap) {
   S.docVersion++;
   markDirty();
   refreshPanels();
+  // O formulário do fundo aponta para o documento antigo; sem isto, editar
+  // depois de desfazer não teria efeito.
+  renderBackground();
 }
 function undo() { if (!S.undo.length) return; S.redo.push(snapshot()); restore(S.undo.pop()); }
 function redo() { if (!S.redo.length) return; S.undo.push(snapshot()); restore(S.redo.pop()); }
@@ -241,7 +314,9 @@ async function frame() {
     }
     img.data.set(new Uint8Array(buf, o, W * H * 4));
     ctx2d.putImageData(img, 0, 0);
-    drawOverlay();
+    // Refazer o SVG custa mais que o quadro: só quando algo dele mudou.
+    const sig = [S.sel, S.hover, S.zoom, S.docVersion, S.doc.layers[S.sel] && boxOf(S.sel), S.doc.layers[S.hover] && boxOf(S.hover)].join();
+    if (sig !== frame._sig) { frame._sig = sig; drawOverlay(); }
     frames++;
     if (now - fpsT > 1000) { $("#stFps").textContent = `${frames} fps`; frames = 0; fpsT = now; }
   } catch (e) {
@@ -469,6 +544,7 @@ function resizeLayer(l, d, dx, dy, keepRatio) {
 
 // ───────────────────────── Teclado ─────────────────────────
 window.addEventListener("keydown", (ev) => {
+  if (document.querySelector("dialog[open]")) return;
   const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
   const ctrl = ev.ctrlKey || ev.metaKey;
   if (ctrl && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(); return; }
@@ -554,7 +630,20 @@ function renderLayers() {
 }
 
 // ───────────────────────── Inspector ─────────────────────────
-const METRIC_GROUPS = () => S.info?.numeric_keys || [];
+/** <select> de métricas agrupadas; `only` restringe às chaves aceitas. */
+function metricSelect(value, { only = null, formula = false } = {}) {
+  const s = document.createElement("select");
+  for (const [g, items] of Object.entries(METRICS)) {
+    const og = document.createElement("optgroup"); og.label = g;
+    for (const [k, n] of Object.entries(items)) if (!only || only.includes(k)) og.append(new Option(/^(Proc|Placa|Clima)/.test(g) ? METRIC_NAME[k] : n, k));
+    if (og.children.length) s.add(og);
+  }
+  for (const k of only || []) if (!METRIC_NAME[k]) s.add(new Option(k, k));
+  if (formula) s.add(new Option("Fórmula personalizada…", "*"));
+  s.value = value ?? "";
+  if (s.selectedIndex < 0) { if (formula) s.value = "*"; else if (value) { s.add(new Option(value, value)); s.value = value; } }
+  return s;
+}
 
 function seg(options, value, onPick) {
   const d = document.createElement("div");
@@ -618,11 +707,12 @@ class Form {
   constructor(root, target, { onLive, onCommit }) {
     this.root = root; this.t = target; this.onLive = onLive; this.onCommit = onCommit;
   }
-  section(title) {
+  /** `adv`: a seção só aparece com as opções avançadas ligadas. */
+  section(title, { adv = false } = {}) {
     const s = document.createElement("div");
     s.className = "section";
     if (title) s.innerHTML = `<h4>${title}</h4>`;
-    this.root.appendChild(s);
+    if (!adv || S.adv) this.root.appendChild(s);
     this.cur = s;
     return this;
   }
@@ -687,6 +777,13 @@ class Form {
     i.value = this.t[key] ?? ""; i.placeholder = placeholder;
     i.oninput = () => this.set(key, i.value, true);
     i.onchange = () => this.set(key, i.value, false);
+    this._row(label, i);
+    return this;
+  }
+  time(label, key) {
+    const i = document.createElement("input");
+    i.type = "time"; i.value = this.t[key];
+    i.onchange = () => i.value && this.set(key, i.value, false);
     this._row(label, i);
     return this;
   }
@@ -774,8 +871,21 @@ class Form {
     this.cur.appendChild(f);
     return this;
   }
-  /** Métrica ou expressão (ex.: `gpu_usage`, `ram_used_gb / ram_total_gb * 100`). */
+  /** Lista de métricas por nome; "Fórmula personalizada" abre o campo de expressão. */
   metric(label, key) {
+    const s = metricSelect(this.t[key], { formula: true });
+    let row = null;
+    const sec = this.cur;
+    const formula = (on) => {
+      if (on && !row) { const before = this.cur; this.cur = sec; row = this._formula("Fórmula", key); this.cur = before; }
+      else if (row) row.style.display = on ? "" : "none";
+    };
+    s.onchange = () => { if (s.value !== "*") this.set(key, s.value, false); formula(s.value === "*"); };
+    this._row(label, s);
+    formula(s.value === "*");
+    return this;
+  }
+  _formula(label, key) {
     const i = document.createElement("input");
     i.setAttribute("list", "metricList");
     i.spellcheck = false;
@@ -785,7 +895,24 @@ class Form {
     i.title = "Nome de métrica ou expressão: + - * / % < > == && || e funções min, max, clamp, round, abs, sin, cos, if(c,a,b). Variáveis extras: t, hour, minute, second, day, month, weekday_num.";
     i.oninput = () => this.set(key, i.value, true);
     i.onchange = () => this.set(key, i.value, false);
-    this._row(label, i);
+    return this._row(label, i);
+  }
+  /** Quando a camada aparece: situações prontas ou condição escrita à mão. */
+  visible(label, key) {
+    const s = document.createElement("select");
+    for (const [v, n] of VISIBLE) s.add(new Option(n, v));
+    s.add(new Option("Condição personalizada…", "*"));
+    const cur = this.t[key] ?? "";
+    s.value = VISIBLE.some(([v]) => v === cur) ? cur : "*";
+    this._row(label, s);
+    const sec = this.cur;
+    const custom = () => { const before = this.cur; this.cur = sec; this.optText("Condição", key, { placeholder: "ex.: media_playing == 1" }); this.cur = before; };
+    if (s.value === "*") custom();
+    s.onchange = () => {
+      if (s.value === "*") { s.disabled = true; custom(); }
+      else if (s.value === "") change(() => delete this.t[key]);
+      else this.set(key, s.value, false);
+    };
     return this;
   }
   /** Lista de regras {when, color}. */
@@ -836,11 +963,11 @@ class Form {
     f.appendChild(ta);
     const chips = document.createElement("div");
     chips.className = "chips";
-    const all = ["{media_position_str}", "{media_duration_str}", "{lyrics_line}", "{time:%H:%M:%S}", "{time:%H:%M}", "{date:%d/%m/%Y}", "{weekday}", "{cpu_temp*1.8+32:.0}", "{ram_used_gb/ram_total_gb*100:.0}", "{max(cpu_temp, gpu_temp)}",
+    const all = !S.adv ? [] : ["{media_position_str}", "{media_duration_str}", "{lyrics_line}", "{time:%H:%M:%S}", "{time:%H:%M}", "{date:%d/%m/%Y}", "{weekday}", "{cpu_temp*1.8+32:.0}", "{ram_used_gb/ram_total_gb*100:.0}", "{max(cpu_temp, gpu_temp)}",
       ...(S.info?.numeric_keys || []).map((k) => `{${k}:.0}`), ...(S.info?.text_keys || []).map((k) => `{${k}}`)];
-    for (const p of all) {
+    for (const [name, p] of [...SNIPPETS, ...all.map((p) => [p, p])]) {
       const c = document.createElement("span");
-      c.className = "chip"; c.textContent = p;
+      c.className = "chip"; c.textContent = name; c.title = `Inserir ${p}`;
       c.onclick = () => {
         const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
         ta.value = ta.value.slice(0, a) + p + ta.value.slice(b);
@@ -862,7 +989,7 @@ function renderProps() {
   root.innerHTML = "";
   const l = S.doc?.layers[S.sel];
   if (!l) {
-    root.innerHTML = `<div class="empty">Selecione uma camada no canvas ou na lista.<br><br>
+    root.innerHTML = `<div class="empty">Clique em um item da tela para editá-lo,<br>ou adicione um novo pela esquerda.<br><br>
       <b>Atalhos</b><br>Setas move · Shift+setas 10px<br>Ctrl+D duplica · Del remove<br>[ ] ordem · Ctrl+Z/Y desfaz</div>`;
     return;
   }
@@ -871,11 +998,11 @@ function renderProps() {
 
   switch (l.type) {
     case "text":
-      f.section("Conteúdo").template("Texto (placeholders)", "text");
+      f.section("Conteúdo").template("Texto (clique abaixo para inserir um dado)", "text");
       f.section("Tipografia").font("Fonte", "font").num("Tamanho", "size", { min: 4, max: 300, step: 0.5 })
         .num("Espaçamento", "letter_spacing", { step: 0.1 }).color("Cor", "color_hex").optColor("Sombra", "shadow")
         .range("Opacidade", "opacity", { def: 1 }).check("Maiúsculas", "uppercase", false);
-      f.section("Efeitos de texto").optColor("Contorno", "outline").num("Esp. contorno", "outline_width", { min: 0, max: 6, step: 0.5, def: 1 })
+      f.section("Efeitos de texto", { adv: true }).optColor("Contorno", "outline").num("Esp. contorno", "outline_width", { min: 0, max: 6, step: 0.5, def: 1 })
         .gradient("Degradê vertical (opcional)", "gradient", { allowEmpty: true });
       f.section("Posição").grid2(() => { f.num("X", "x"); f.num("Y", "y"); })
         .seg("Alinhar", "align", [["left", "Esq."], ["center", "Centro"], ["right", "Dir."]], "left")
@@ -883,23 +1010,23 @@ function renderProps() {
         .optNum("Larg. máx.", "max_width", { placeholder: "sem limite" });
       break;
     case "radial_gauge":
-      f.section("Dados").metric("Métrica", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
-      f.section("Geometria").grid2(() => { f.num("X", "center_x"); f.num("Y", "center_y"); })
+      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
+      f.section("Posição e tamanho").grid2(() => { f.num("X", "center_x"); f.num("Y", "center_y"); })
         .num("Raio", "radius", { min: 2 }).num("Espessura", "stroke_width", { min: 1, step: 0.5 })
         .num("Ângulo ini.", "start_angle").num("Ângulo fim", "end_angle").check("Pontas red.", "rounded_caps", true);
       f.section("Cores").gradient("Degradê", "color_gradient")
         .seg("Modo", "color_mode", [["arc", "Ao longo"], ["value", "Pelo valor"]], "arc").color("Trilho", "track_color", "#FFFFFF22");
       break;
     case "bar":
-      f.section("Dados").metric("Métrica", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
-      f.section("Geometria"); geo();
+      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
+      f.section("Posição e tamanho"); geo();
       f.seg("Direção", "orientation", [["horizontal", "Horizontal"], ["vertical", "Vertical"]], "horizontal").num("Cantos", "radius", { min: 0 });
       f.section("Cores").gradient("Degradê", "color_gradient").color("Trilho", "track_color", "#FFFFFF22");
       break;
     case "sparkline":
-      f.section("Dados").select("Métrica", "metric", S.info?.history_keys || []).num("Segundos", "seconds", { min: 2, max: 120 })
+      f.section("Dados").select("Mostrar", "metric", (S.info?.history_keys || []).map((k) => [k, metricName(k)])).num("Segundos", "seconds", { min: 2, max: 120 })
         .optNum("Mín", "min").optNum("Máx", "max");
-      f.section("Geometria"); geo();
+      f.section("Posição e tamanho"); geo();
       f.section("Estilo").color("Cor", "color_hex").num("Espessura", "stroke_width", { min: 0.5, step: 0.1 }).range("Preench.", "fill_opacity", { def: 0.25 });
       break;
     case "image":
@@ -918,17 +1045,17 @@ function renderProps() {
         .seg("Alinhar", "align", [["left", "Esq."], ["center", "Centro"], ["right", "Dir."]], "center")
         .text("Sem letra", "empty_text", { placeholder: "♪" })
         .note("Letras sincronizadas do LRCLIB, buscadas ao trocar de faixa (desative em Display → Música).");
-      f.section("Geometria"); geo();
+      f.section("Posição e tamanho"); geo();
       break;
     case "cores":
       f.section("Grade").num("Colunas", "columns", { min: 0, max: 64, def: 0 }).num("Espaço", "gap", { min: 0, max: 20, step: 0.5, def: 2 })
         .seg("Direção", "orientation", [["vertical", "Vertical"], ["horizontal", "Horizontal"]], "vertical").num("Cantos", "radius", { min: 0 })
         .note("0 colunas = todos os núcleos numa linha.");
-      f.section("Geometria"); geo();
+      f.section("Posição e tamanho"); geo();
       f.section("Cores").gradient("Degradê", "color_gradient").color("Trilho", "track_color", "#FFFFFF22");
       break;
     case "rect":
-      f.section("Geometria"); geo();
+      f.section("Posição e tamanho"); geo();
       f.num("Cantos", "radius", { min: 0 });
       f.section("Aparência").color("Cor", "color_hex");
       break;
@@ -938,7 +1065,7 @@ function renderProps() {
       if (l.kind === "star") f.range("Raio interno", "inner_ratio", { min: 0.05, max: 1, def: 0.5 });
       if (l.kind === "rect") f.num("Cantos", "corner_radius", { min: 0 });
       if (l.kind === "polygon" || l.kind === "line") f.note("Arraste os pontos ciano no canvas. <b>Duplo clique</b> adiciona ponto, <b>Alt+clique</b> remove.");
-      f.section("Geometria"); geo();
+      f.section("Posição e tamanho"); geo();
       f.num("Rotação", "rotation", { step: 1 }).num("Repetir (radial)", "repeat", { min: 1, max: 64, def: 1 });
       if ((l.paths || []).length) f.note(`${l.paths.length} traço(s) extra(s) acompanham a forma e a repetição.`);
       if (l.kind !== "line") {
@@ -950,21 +1077,30 @@ function renderProps() {
         f.section("Preencher por métrica");
         const has = !!l.metric;
         f.seg("Ativo", "_metricOn", [[true, "Sim"], [false, "Não"]], has);
-        if (has) f.metric("Métrica", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).num("Direção", "fill_direction").note("270° = de baixo para cima, 0° = da esquerda.");
+        if (has) f.metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).num("Direção", "fill_direction").note("270° = de baixo para cima, 0° = da esquerda.");
       }
       break;
   }
   // ── Comportamentos comuns a todas as camadas ──
   f.section("Comportamento")
-    .optText("Visível se", "visible_if", { placeholder: "sempre  (ex.: media_playing == 1)" })
+    .visible("Aparece", "visible_if")
     .range("Opacidade", "layer_opacity", { min: 0, max: 1, step: 0.01, def: 1 })
     .select("Animação", "animation", [["", "Nenhuma"], ["pulse", "Pulsar"], ["blink", "Piscar"], ["spin", "Girar (formas)"], ["marquee", "Letreiro (texto)"], ["fade_in", "Surgir"], ["slide_up", "Deslizar p/ cima"]], { def: "" })
     .num("Velocidade", "animation_speed", { min: 0.05, max: 20, step: 0.05, def: 1 })
-    .optColor("Brilho", "glow").num("Raio brilho", "glow_radius", { min: 0, max: 24, step: 0.5, def: 6 })
-    .rules("Cor condicional (1ª regra verdadeira vence)", "color_rules")
-    .note("Expressões aceitam métricas, <code>t</code> (segundos desde o carregamento), <code>hour</code>, <code>minute</code>… <a href='#' id='lnkReplay'>Reiniciar animações</a>");
-  root.querySelector("#lnkReplay").onclick = (e) => { e.preventDefault(); invoke("restart_animations"); };
-  f.section().button("Duplicar", duplicate).button("Remover", () => removeLayer(S.sel), "btn small danger");
+    .optColor("Brilho", "glow").num("Raio brilho", "glow_radius", { min: 0, max: 24, step: 0.5, def: 6 });
+  f.section("Cor por condição", { adv: true }).rules("Cor condicional (1ª regra verdadeira vence)", "color_rules")
+    .note("Expressões aceitam métricas, <code>t</code> (segundos desde o carregamento), <code>hour</code>, <code>minute</code>… ");
+  f.section().button("Rever animações", () => invoke("restart_animations")).button("Duplicar", duplicate).button("Remover", () => removeLayer(S.sel), "btn small danger");
+  advToggle(root, renderProps);
+}
+
+/** Botão no fim do painel que liga/desliga as opções avançadas. */
+function advToggle(root, rerender) {
+  const b = document.createElement("button");
+  b.className = "link-btn adv-toggle";
+  b.textContent = S.adv ? "Ocultar opções avançadas" : "Mostrar opções avançadas";
+  b.onclick = () => { S.adv = !S.adv; localStorage.setItem("adv", S.adv ? "1" : "0"); rerender(); };
+  root.appendChild(b);
 }
 
 // Liga/desliga métrica de shape via campo virtual
@@ -994,22 +1130,50 @@ function renderBackground() {
   if (!S.doc) return;
   const bg = S.doc.background;
   const f = new Form(root, bg, { onCommit: () => renderBackground() });
-  f.section("Fundo").seg("Tipo", "type", [["solid", "Cor"], ["static", "Imagem"], ["gif", "Anim."], ["video", "Vídeo"], ["album", "Capa"]], "auto");
+  f.section("Fundo").button("Usar minha foto, GIF ou vídeo…", () => importBackground(), "btn primary").seg("Tipo", "type", [["solid", "Cor"], ["static", "Imagem"], ["gif", "Anim."], ["video", "Vídeo"], ["album", "Capa"]], "auto");
   if (bg.type === "solid") f.color("Cor", "color", "#000000");
   else if (bg.type === "album") f.color("Sem capa", "color", "#0B0B12").num("Desfoque", "blur", { min: 0, max: 40, def: 14 })
     .note("A capa da música tocando, desfocada, com crossfade a cada faixa. Use <code>$album_vibrant</code>, <code>$album_light</code>, <code>$album_dark</code> e <code>$album_dominant</code> nas cores para o tema inteiro acompanhar a capa.");
   else {
     f.text("Arquivo", "path", { placeholder: "bg.png / bg.gif / bg.mp4" });
-    f.button("Importar arquivo…", () => importBackground());
     f.seg("Ajuste", "fit", [["cover", "Preencher"], ["contain", "Conter"], ["stretch", "Esticar"]], "cover");
     if (bg.type === "static") f.num("Desfoque", "blur", { min: 0, max: 40, def: 0 });
   }
   f.range("Escurecer", "dim", { min: 0, max: 0.9, step: 0.01, def: 0 });
+  renderHue(root);
   const m = new Form(root, S.doc.meta, { onCommit: () => {} });
   m.section("Tema").text("Nome", "name").text("Autor", "author").num("FPS máx.", "fps", { min: 1, max: 30, def: 24 })
     .font("Fonte padrão", "font");
-  renderPalette(root);
+  if (S.adv) renderPalette(root);
   m.section().note("Formatos: PNG/JPG, GIF/WebP/APNG animados, MP4/H.264, HEVC, WMV. Vídeos são decodificados pelo Windows (Media Foundation).");
+  advToggle(root, renderBackground);
+}
+
+/** Gira o matiz de uma cor hex, preservando brilho, saturação e transparência. */
+function rotateHue(hex, deg) {
+  const p = hexToParts(hex);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(p.rgb.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  if (d < 0.02) return hex; // cinzas não têm matiz
+  const sat = d / (1 - Math.abs(2 * l - 1));
+  const h = (60 * (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) + deg + 720) % 360;
+  const f = (n) => { const k = (n + h / 30) % 12; return l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return partsToHex("#" + [f(0), f(8), f(4)].map((v) => clamp(Math.round(v * 255), 0, 255).toString(16).padStart(2, "0")).join(""), p.a);
+}
+
+/** Um controle que troca as cores do tema inteiro de uma vez. */
+function renderHue(root) {
+  const sec = document.createElement("div");
+  sec.className = "section";
+  sec.innerHTML = `<h4>Cores do tema</h4><input class="hue" type="range" min="0" max="360" value="0" aria-label="Trocar as cores do tema">
+    <p class="note">Arraste para trocar todas as cores de uma vez. Fotos e vídeos não mudam.</p>`;
+  const i = sec.querySelector("input");
+  let base = null;
+  const walk = (v, deg) => typeof v === "string" ? (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ? rotateHue(v, deg) : v)
+    : Array.isArray(v) ? v.map((x) => walk(x, deg)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, deg)])) : v;
+  i.oninput = () => { beginChange(); base ??= clone(S.doc); S.doc = walk(base, +i.value); S.docVersion++; };
+  i.onchange = () => { if (!base) return; base = null; commit(); refreshPanels(); renderBackground(); };
+  root.appendChild(sec);
 }
 
 /** Editor da paleta do tema: cores nomeadas usadas como $nome em qualquer campo. */
@@ -1062,7 +1226,7 @@ function renderTriggers(root, c, save) {
   c.triggers ??= [];
   const sec = document.createElement("div");
   sec.className = "section";
-  sec.innerHTML = "<h4>Gatilhos</h4>";
+  sec.innerHTML = "<h4>Trocar de tema sozinho</h4>";
   const themes = (S.themes || []).filter((t) => !t.splash).map((t) => [t.id, t.name]);
   const commit = (rerender = false) => { save(); if (rerender) renderDevice(); };
 
@@ -1097,11 +1261,33 @@ function renderTriggers(root, c, save) {
     };
 
     if (t.kind === "process") {
+      const pick = document.createElement("select");
+      pick.add(new Option("Escolher um programa aberto…", ""));
+      for (const a of S.apps || []) pick.add(new Option(a.title ? `${a.title} (${a.exe})` : a.exe, a.exe));
+      pick.onchange = () => { if (pick.value) { t.process = pick.value; commit(true); } };
+      row("Aberto agora", pick);
       row("Programa", input(t.process, "GTA5.exe, eldenring.exe", (v) => (t.process = v), true));
       const fg = seg([[false, "Aberto"], [true, "Em foco"]], !!t.foreground_only, (v) => { if (v) t.foreground_only = true; else delete t.foreground_only; commit(true); });
       row("Quando", fg);
     } else if (t.kind === "condition") {
-      row("Condição", input(t.condition, "gpu_temp >= 80", (v) => (t.condition = v), true)).setAttribute("list", "metricList");
+      // Condições simples viram "dado + comparação + valor"; as demais ficam em texto.
+      const m = /^\s*(\w+)\s*(>=|<=|>|<)\s*(-?[\d.]+)\s*$/.exec(t.condition || "");
+      if (m && !t._raw) {
+        let [, key, op, val] = m;
+        const upd = () => { t.condition = `${key} ${op} ${val}`; commit(); };
+        const ms = metricSelect(key, { formula: true });
+        ms.onchange = () => { if (ms.value === "*") { Object.defineProperty(t, "_raw", { value: true, configurable: true }); renderDevice(); } else { key = ms.value; upd(); } };
+        row("Quando", ms);
+        const ops = document.createElement("select");
+        for (const [v, n] of [[">=", "for maior ou igual a"], [">", "passar de"], ["<=", "for menor ou igual a"], ["<", "ficar abaixo de"]]) ops.add(new Option(n, v));
+        ops.value = op; ops.onchange = () => { op = ops.value; upd(); };
+        row("", ops);
+        const n = document.createElement("input"); n.type = "number"; n.step = "any"; n.value = val;
+        n.onchange = () => { if (n.value !== "") { val = n.value; upd(); } };
+        row("Valor", n);
+      } else {
+        row("Condição", input(t.condition, "gpu_temp >= 80 || cpu_temp >= 90", (v) => (t.condition = v), true)).setAttribute("list", "metricList");
+      }
     } else {
       const key = input(t.key, "clique e pressione as teclas", () => {}, true);
       key.readOnly = true;
@@ -1121,7 +1307,7 @@ function renderTriggers(root, c, save) {
     sel.onchange = () => { t.theme = sel.value; commit(); };
     row("Tema", sel);
 
-    if (t.kind !== "hotkey") {
+    if (t.kind !== "hotkey" && S.adv) {
       const adv = document.createElement("div");
       adv.className = "grid3";
       const num = (label, key, ph) => {
@@ -1151,54 +1337,104 @@ function renderTriggers(root, c, save) {
   }
   sec.appendChild(add);
   const p = document.createElement("p"); p.className = "note";
-  p.innerHTML = "Programa e Condição trocam o tema enquanto valem e voltam sozinhos (o de maior prioridade vence, acima do modo música). Atalhos trocam o tema ativo, como a bandeja. Aplicado pelo serviço em ~1 s.";
+  p.innerHTML = "<b>Programa:</b> mostra um tema enquanto um jogo ou programa está aberto. <b>Condição:</b> por exemplo, quando a placa de vídeo passa de 80 °C. <b>Atalho:</b> troca o tema por uma tecla.";
   sec.appendChild(p);
   root.appendChild(sec);
 }
 
 async function renderDevice() {
   const root = $("#tab-device");
+  if (!S.config) await loadConfig();
   root.innerHTML = "";
-  if (!S.config) S.config = await invoke("get_config");
   const c = S.config;
-  const save = debounce(async () => { try { await invoke("set_config", { cfg: c }); } catch (e) { toast(e, true); } }, 250);
+  const save = saveConfig;
   const f = new Form(root, c, { onLive: save, onCommit: () => { save(); renderDevice(); } });
   f.onLive = save;
-  f.section("Painel").range("Brilho", "brightness", { min: 0, max: 100, step: 1 })
+  f.section("Tela").range("Brilho", "brightness", { min: 0, max: 100, step: 1 })
     .seg("Rotação", "rotation", [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]], 0)
-    .check("Inverter V", "flip_vertical").check("Espelhar H", "flip_horizontal").check("Silencioso", "silent")
-    .range("FPS máx.", "max_fps", { min: 1, max: 30, step: 1, def: 24 })
+    .check("Virar na vertical", "flip_vertical").check("Virar na horizontal", "flip_horizontal").check("Apagar a tela", "silent")
+    .note("Imagem virada? Mude estas opções até ela ficar certa no water cooler.");
+  f.section("Horário de descanso").check("Ativar", "night_mode", false);
+  if (c.night_mode) f.time("Das", "night_from").time("Até", "night_to").range("Brilho", "night_brightness", { min: 0, max: 100, step: 1, def: 10 })
+    .note("O brilho baixa sozinho nesse horário. Zero apaga a tela.");
+  f.section("Desempenho", { adv: true }).range("FPS máx.", "max_fps", { min: 1, max: 30, step: 1, def: 24 })
     .note("Padrão 24. Fundos animados custam CPU proporcional ao FPS (driver USB do sistema): ~0,30% a 15 fps, ~0,43% a 30 fps. Temas estáticos quase não são afetados.");
   const linux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
   f.section("Sistema").check(linux ? "Iniciar com o sistema" : "Iniciar com o Windows", "autostart", false)
     .note(linux
       ? "Cria <code>~/.config/autostart/kalkan-rs.desktop</code> (só para o seu usuário). Aplicado pelo serviço em ~1 s."
-      : "Cria a entrada em <code>HKCU\\…\\Run</code> (só para o seu usuário, sem administrador). Aplicado pelo serviço em ~1 s.");
+      : "O display volta a funcionar sozinho quando você liga o computador.");
   renderTriggers(root, c, save);
-  f.section("Música").check("Modo automático", "music_mode", true)
-    .text("Tema da música", "music_theme", { placeholder: "now_playing" })
+  f.section("Música").check("Mostrar sozinho", "music_mode", true)
+    .select("Tema da música", "music_theme", (S.themes || []).filter((t) => !t.splash).map((t) => [t.id, t.name]))
     .num("Voltar após (s)", "music_return_s", { min: 1, max: 600, def: 8 })
-    .check("Letras (LRCLIB)", "lyrics", true)
-    .note("Ao tocar uma música, o display troca para o tema de música e volta ao normal depois de pausado. Letras: envia título/artista ao lrclib.net (requer reiniciar o serviço).");
+    .check("Letra da música", "lyrics", true)
+    .note("Ao tocar uma música, o display troca para o tema de música e volta ao normal depois de pausado. As letras vêm do lrclib.net, que recebe o título e o artista.");
   f.section("Tela de inicialização").check("Exibir", "splash", true)
     .num("Duração (ms)", "splash_ms", { min: 300, max: 15000, step: 100, def: 2600 })
-    .note("Edite o visual escolhendo <b>Tela de inicialização (splash)</b> na lista de temas.");
-  f.section("Telemetria").seg("GPU", "gpu_backend", [["auto", "Auto (leve)"], ["nvml", "NVML"], ["pdh", "PDH"]], "auto")
-    .note("NVML traz watts e fan % reais da NVIDIA, mas usa ~19 MB a mais de RAM. Requer reiniciar o serviço.")
-    .text("Disco", "disk_mount").num("Cache anim. MB", "anim_cache_mb", { min: 1, max: 512 });
-  f.section("Clima (Open-Meteo)");
+    .note("Para mudar o visual, escolha <b>Tela de inicialização</b> na lista de temas.");
+  f.section("Disco").select("Mostrar o disco", "disk_mount", [...new Set([c.disk_mount, ...(S.disks || [])])]);
+  f.section("Técnico", { adv: true });
+  if (!linux) f.seg("Driver", "driver", [["auto", "Auto"], ["native", "Nativo"], ["dll", "DLL oficial"]], "auto")
+    .note("Auto usa o driver nativo e só recorre à LcdComm.dll do software oficial, se instalada, quando o display não responde. Vale a partir da próxima vez que o Kalkan-RS abrir.");
+  f.seg("GPU", "gpu_backend", [["auto", "Auto (leve)"], ["nvml", "NVML"], ["pdh", "PDH"]], "auto")
+    .note("NVML traz watts e fan % reais da NVIDIA, mas usa ~19 MB a mais de RAM.")
+    .num("Cache anim. MB", "anim_cache_mb", { min: 1, max: 512 });
+  f.section("Clima");
+  renderCity(f.cur, c);
+  f.section("Clima: coordenadas", { adv: true });
   const w = new Form(root, c, { onLive: save, onCommit: save });
   w.cur = f.cur;
   w.optNum("Latitude", "weather_lat", { placeholder: "-23.55" }).optNum("Longitude", "weather_lon", { placeholder: "-46.63" })
-    .note("Deixe vazio para desativar. Requer reiniciar o serviço.");
-  f.section().note("As mudanças são gravadas no <b>config.toml</b> e aplicadas pelo serviço em ~1 s.");
+    .note("Deixe vazio para desativar.");
+  f.section().note("Tudo aqui é salvo na hora e vale em cerca de 1 segundo.");
+  advToggle(root, renderDevice);
+}
+
+/** Lê o config do disco e guarda uma cópia para enviar só o que mudar. */
+async function loadConfig() {
+  S.config = await invoke("get_config");
+  S.configSaved = clone(S.config);
+}
+
+async function flushConfig() {
+  if (!S.config) return;
+  const patch = {};
+  for (const k of new Set([...Object.keys(S.config), ...Object.keys(S.configSaved)])) {
+    if (JSON.stringify(S.config[k]) !== JSON.stringify(S.configSaved[k])) patch[k] = S.config[k] ?? null;
+  }
+  if (!Object.keys(patch).length) return;
+  try { await invoke("patch_config", { patch }); S.configSaved = clone(S.config); } catch (e) { toast(e, true); }
+}
+const saveConfig = debounce(flushConfig, 250);
+
+/** Clima pelo nome da cidade. */
+function renderCity(sec, c) {
+  const has = c.weather_lat != null && c.weather_lon != null;
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="row"><input placeholder="Digite sua cidade" value="${esc(has ? c.weather_city || `${c.weather_lat}, ${c.weather_lon}` : "")}"><button class="btn small">Buscar</button></div><div class="places"></div>
+    <p class="note">A busca e a previsão usam o serviço gratuito Open-Meteo. Só o nome digitado e as coordenadas da cidade são enviados.</p>`;
+  const [inp, btn, list] = [box.querySelector("input"), box.querySelector("button"), box.querySelector(".places")];
+  const link = (text, fn) => { const b = document.createElement("button"); b.className = "link-btn"; b.textContent = text; b.onclick = fn; list.appendChild(b); };
+  if (has) link("Desativar o clima", () => { c.weather_lat = c.weather_lon = null; c.weather_city = ""; saveConfig(); renderDevice(); });
+  btn.onclick = async () => {
+    if (!inp.value.trim()) return;
+    list.textContent = "Buscando…";
+    try {
+      const r = await invoke("search_city", { name: inp.value });
+      list.textContent = r.length ? "" : "Nenhuma cidade encontrada.";
+      for (const p of r) link(p.name, () => { Object.assign(c, { weather_lat: p.lat, weather_lon: p.lon, weather_city: p.name }); saveConfig(); renderDevice(); toast("Clima ativado"); });
+    } catch { list.textContent = "Não foi possível buscar. Verifique a internet."; }
+  };
+  inp.onkeydown = (e) => { if (e.key === "Enter") btn.click(); };
+  sec.appendChild(box);
 }
 
 function renderData() {
   const root = $("#tab-data");
-  const rows = Object.entries(S.telemetry).map(([k, v]) => `<tr><td title="Clique para copiar o placeholder" data-k="${k}">${k}</td><td>${v == null ? "<span style='color:var(--faint)'>—</span>" : esc(v)}</td></tr>`).join("");
+  const rows = Object.entries(S.telemetry).map(([k, v]) => `<tr><td title="${k}: clique para copiar" data-k="${k}">${esc(metricName(k))}</td><td>${v == null ? "<span style='color:var(--faint)'>—</span>" : esc(v)}</td></tr>`).join("");
   root.innerHTML = `<div class="section"><h4>Telemetria ao vivo</h4><table class="metrics">${rows}</table>
-    <p class="note">Clique em um nome para copiar <code>{nome}</code>. Valores “—” precisam do LibreHardwareMonitor ou do backend NVML.</p></div>`;
+    <p class="note">Clique em um nome para copiar <code>{nome}</code>. Valores “—” não são informados pelo seu computador. Para a temperatura e o consumo do processador, deixe o programa gratuito LibreHardwareMonitor aberto; para o consumo e a ventoinha de placas NVIDIA, escolha NVML nas opções avançadas da aba Display.</p></div>`;
   root.querySelectorAll("td[data-k]").forEach((td) => td.onclick = () => { navigator.clipboard.writeText(`{${td.dataset.k}}`); toast(`{${td.dataset.k}} copiado`); });
 }
 
@@ -1223,6 +1459,28 @@ async function pickFile(filters) {
   return typeof r === "string" ? r : r?.path ?? null;
 }
 
+/** Foto, GIF ou vídeo já copiado para a pasta do tema: vira fundo. */
+function useAsBackground(name) {
+  const ext = name.split(".").pop().toLowerCase();
+  const type = ["mp4", "m4v", "mov", "wmv", "avi", "mkv"].includes(ext) ? "video" : ["gif", "webp", "apng"].includes(ext) ? "gif" : "static";
+  change(() => Object.assign(S.doc.background, { type, path: name }));
+  renderBackground();
+}
+
+async function dropFile(file) {
+  const video = /\.(mp4|m4v|mov|wmv|avi|mkv)$/i.test(file.name), font = /\.(ttf|otf)$/i.test(file.name);
+  if (!video && !font && !/\.(png|jpe?g|webp|gif|apng)$/i.test(file.name)) return toast("Formato não suportado: use uma foto, GIF, vídeo ou fonte", true);
+  const use = video ? "bg" : font ? "font" : await choose("Como usar este arquivo?", file.name, [["img", "Adicionar como imagem"], ["bg", "Usar como fundo", "primary"]]);
+  if (!use) return;
+  try {
+    const hex = [...new TextEncoder().encode(file.name)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const name = await T.core.invoke("import_dropped", new Uint8Array(await file.arrayBuffer()), { headers: { "x-name": hex } });
+    if (use === "bg") useAsBackground(name);
+    else if (use === "font") toast(`Fonte ${name} pronta para usar neste tema`);
+    else addLayers([{ type: "image", path: name, x: 10, y: 10, opacity: 1 }]);
+  } catch (e) { toast(e, true); }
+}
+
 async function addImage() {
   const p = await pickFile([{ name: "Imagens", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }]);
   if (!p) return;
@@ -1237,38 +1495,124 @@ async function importBackground() {
   if (!p) return;
   try {
     const name = await invoke("import_asset", { path: p });
-    const ext = name.split(".").pop().toLowerCase();
-    const type = ["mp4", "m4v", "mov", "wmv", "avi", "mkv"].includes(ext) ? "video" : ["gif", "webp", "apng"].includes(ext) ? "gif" : "static";
-    change(() => Object.assign(S.doc.background, { type, path: name }));
-    renderBackground();
+    useAsBackground(name);
   } catch (e) { toast(e, true); }
 }
 
 async function save() {
-  if (!S.doc) return;
+  if (!S.doc) return false;
   try {
     await invoke("save_theme", { doc: S.doc });
     markDirty(false);
-    toast("Tema salvo — o display atualiza sozinho se este tema estiver ativo");
+    delete thumbs[S.themeId];
+    toast(S.themes.find((t) => t.active)?.id === S.themeId ? "Salvo. O display já está atualizando" : "Salvo. Clique em “Usar no display” para mostrar este tema");
+    return true;
+  } catch (e) { toast(e, true); return false; }
+}
+
+// ───────────────────────── Galeria de temas ─────────────────────────
+const thumbs = {}; // id → ImageData
+
+async function paintThumbs(jobs) {
+  // Poucas por vez: cada miniatura abre o tema de verdade.
+  const next = async () => {
+    for (let j; (j = jobs.shift()); ) {
+      try {
+        thumbs[j.id] ??= new ImageData(new Uint8ClampedArray(await invoke("theme_thumb", { id: j.id })), W, H);
+        j.canvas.getContext("2d").putImageData(thumbs[j.id], 0, 0);
+      } catch (e) { console.error(j.id, e); }
+    }
+  };
+  await Promise.all([next(), next(), next()]);
+}
+
+async function openGallery(welcome = false) {
+  $("#galTitle").textContent = welcome ? "Bem-vindo ao Kalkan Studio" : "Temas";
+  $("#galSub").textContent = welcome ? "Escolha um tema para o seu water cooler. Dá para mudar tudo depois." : "O que aparece na tela do seu water cooler.";
+  S.themes = await invoke("list_themes");
+  const cards = $("#galCards");
+  cards.replaceChildren();
+  const jobs = [];
+  for (const t of S.themes) {
+    const el = document.createElement("article");
+    el.className = "card" + (t.active ? " active" : "");
+    el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="info"><div class="title"><b></b>${t.active ? '<span class="tag">No display agora</span>' : ""}</div>
+      <div class="acts"></div><div class="more"></div></div>`;
+    $("b", el).textContent = t.name;
+    const add = (box, label, cls, fn) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = fn; $(box, el).appendChild(b); };
+    const edit = async () => { if (t.id === S.themeId || (await leaveTheme() && await openTheme(t.id))) $("#gallery").close(); };
+    $("canvas", el).onclick = edit;
+    if (!t.active && !t.splash) add(".acts", "Usar", "btn small primary", async () => { if (await activate(t.id)) { toast(`“${t.name}” está no display`); openGallery(); } });
+    add(".acts", "Editar", "btn small", edit);
+    if (!t.splash) {
+      add(".more", "Exportar", "link-btn", () => exportTheme(t));
+      if (!t.active) add(".more", "Excluir", "link-btn", () => deleteTheme(t));
+    }
+    cards.appendChild(el);
+    jobs.push({ id: t.id, canvas: $("canvas", el) });
+  }
+  if (!$("#gallery").open) $("#gallery").showModal();
+  paintThumbs(jobs);
+}
+
+/** Torna o tema ativo e liga o Kalkan-RS se ele estiver fechado. */
+async function activate(id) {
+  try {
+    await flushConfig();
+    await invoke("activate_theme", { id });
+    if (!(await invoke("daemon_status")).running) await invoke("start_daemon");
+    S.config = null;
+    S.themes = await invoke("list_themes");
+    fillThemeSelect();
+    setTimeout(pollDaemon, 1500);
+    return true;
+  } catch (e) { toast(e, true); return false; }
+}
+
+async function exportTheme(t) {
+  if (t.id === S.themeId && S.dirty && !(await save())) return;
+  const path = await invoke("plugin:dialog|save", { options: { defaultPath: `${t.name.replace(/[\\/:*?"<>|]/g, "")}.kalkan`, filters: [{ name: "Tema do Kalkan", extensions: ["kalkan"] }] } });
+  if (!path) return;
+  try { await invoke("export_theme", { id: t.id, path }); toast("Tema exportado"); } catch (e) { toast(e, true); }
+}
+
+async function importTheme() {
+  const path = await pickFile([{ name: "Tema do Kalkan", extensions: ["kalkan", "zip"] }]);
+  if (!path) return;
+  try { await invoke("import_theme", { path }); await openGallery(); fillThemeSelect(); toast("Tema importado"); } catch (e) { toast(e, true); }
+}
+
+async function deleteTheme(t) {
+  if (await choose(`Excluir “${t.name}”?`, "O tema sai da lista e vai para a pasta “.lixeira”, dentro da pasta de temas, de onde pode ser recuperado.", [["", "Cancelar"], ["ok", "Excluir", "danger"]]) !== "ok") return;
+  try {
+    await invoke("delete_theme", { id: t.id });
+    delete thumbs[t.id];
+    if (t.id === S.themeId) { markDirty(false); S.themeId = null; S.doc = null; await loadThemes(); }
+    await openGallery();
+    fillThemeSelect();
   } catch (e) { toast(e, true); }
+}
+
+function fillThemeSelect() {
+  const sel = $("#themeSelect");
+  sel.innerHTML = "";
+  for (const t of S.themes) sel.add(new Option(`${t.name}${t.active ? "  (no display)" : ""}`, t.id));
+  if (S.themeId) sel.value = S.themeId;
 }
 
 async function loadThemes(selectId) {
   S.themes = await invoke("list_themes");
-  const sel = $("#themeSelect");
-  sel.innerHTML = "";
-  for (const t of S.themes) sel.add(new Option(`${t.name}${t.active ? "  ●" : ""}`, t.id));
+  fillThemeSelect();
   $("#metricList").innerHTML = (S.info?.numeric_keys || []).concat(["t", "hour", "minute", "second"]).map((k) => `<option value="${k}">`).join("");
   const id = selectId || S.themeId || S.themes.find((t) => t.active)?.id || S.themes[0]?.id;
-  if (id) { sel.value = id; await openTheme(id); }
+  if (id) await openTheme(id);
 }
 
 async function openTheme(id) {
-  if (S.dirty && !confirm("Há alterações não salvas. Descartar?")) { $("#themeSelect").value = S.themeId; return; }
   try {
     const doc = await invoke("open_theme", { id });
     doc.background.type ??= doc.background.kind;
-    S.doc = doc; S.themeId = id; S.sel = -1; S.undo = []; S.redo = [];
+    S.doc = doc; S.themeId = id; $("#themeSelect").value = id; S.sel = -1; S.undo = []; S.redo = [];
     $("#btnActivate").disabled = id === "@splash";
     if (id === "@splash") toast("Editando a tela de inicialização — exibida ao ligar o serviço");
     // Reenvia imediatamente: o motor passa a usar z = índice da camada,
@@ -1276,13 +1620,18 @@ async function openTheme(id) {
     S.docVersion++; S.sentVersion = -1;
     markDirty(false);
     refreshPanels(); renderBackground();
-  } catch (e) { toast(e, true); }
+    return true;
+  } catch (e) { toast(e, true); $("#themeSelect").value = S.themeId; return false; }
 }
 
 function switchTab(name) {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-body").forEach((b) => b.classList.toggle("hidden", b.id !== `tab-${name}`));
-  if (name === "device") renderDevice();
+  if (name === "device") {
+    // Relê o arquivo: a bandeja pode ter mudado algo desde a última vez.
+    flushConfig().then(() => Promise.all([loadConfig(), invoke("list_apps"), invoke("list_disks")]))
+      .then(([, apps, disks]) => { S.apps = apps; S.disks = disks; renderDevice(); }).catch((e) => toast(String(e), true));
+  }
   if (name === "data") renderData();
   if (name === "bg") renderBackground();
 }
@@ -1301,11 +1650,18 @@ function fitZoom() {
 
 async function pollDaemon() {
   try {
-    const on = await invoke("daemon_status");
-    const p = $("#daemonPill");
-    p.classList.toggle("on", on);
-    p.querySelector("span").textContent = on ? "Display ativo" : "Serviço parado";
-    p.title = on ? "kalkan-rs em execução" : "Clique para iniciar o kalkan-rs";
+    const d = await invoke("daemon_status");
+    const bad = d.running && d.state && !["connected", "connecting"].includes(d.state);
+    const p = $("#daemonPill"), b = $("#banner");
+    p.classList.toggle("on", d.running && !bad);
+    p.classList.toggle("bad", bad);
+    p.querySelector("span").textContent = !d.running ? "Display desligado" : bad ? "Sem display" : d.state === "connecting" ? "Conectando…" : "Display ligado";
+    p.title = d.message || (d.running ? "O Kalkan-RS está aberto" : "Clique para ligar");
+    b.classList.toggle("hidden", d.running && !bad);
+    $("span", b).textContent = d.running ? d.message : "O Kalkan-RS está fechado, então a tela do water cooler não é atualizada.";
+    const btn = $("button", b);
+    btn.classList.toggle("hidden", d.running);
+    btn.textContent = "Ligar agora";
   } catch {}
 }
 
@@ -1337,8 +1693,16 @@ async function init() {
     pre.appendChild(b);
   }
 
-  $("#themeSelect").onchange = (e) => openTheme(e.target.value);
+  $("#themeSelect").onchange = async (e) => {
+    const id = e.target.value;
+    if (await leaveTheme()) await openTheme(id); else e.target.value = S.themeId;
+  };
+  $("#btnGallery").onclick = () => openGallery();
+  $("#galClose").onclick = () => $("#gallery").close();
+  $("#galImport").onclick = importTheme;
+  $("#galNew").onclick = async () => { $("#gallery").close(); $("#btnNewTheme").click(); };
   $("#btnNewTheme").onclick = async () => {
+    if (!(await leaveTheme())) return;
     const name = await ask("Nome do novo tema");
     if (!name) return;
     try { const id = await invoke("create_theme", { name, from: null }); markDirty(false); await loadThemes(id); toast("Tema criado"); } catch (e) { toast(e, true); }
@@ -1347,19 +1711,14 @@ async function init() {
     if (!S.themeId) return;
     const name = await ask("Nome da cópia", `${S.doc.meta.name || S.themeId} (cópia)`);
     if (!name) return;
-    try { if (S.dirty) await save(); const id = await invoke("create_theme", { name, from: S.themeId }); await loadThemes(id); toast("Tema duplicado"); } catch (e) { toast(e, true); }
+    try { if (S.dirty && !(await save())) return; const id = await invoke("create_theme", { name, from: S.themeId }); await loadThemes(id); toast("Tema duplicado"); } catch (e) { toast(e, true); }
   };
   $("#btnSave").onclick = save;
   $("#btnActivate").onclick = async () => {
-    try {
-      if (S.dirty) await save();
-      await invoke("activate_theme", { id: S.themeId });
-      S.config = null;
-      await loadThemes(S.themeId);
-      toast("Tema enviado ao display");
-    } catch (e) { toast(e, true); }
+    if (S.dirty && !(await save())) return;
+    if (await activate(S.themeId)) toast("Pronto! Este tema está no display");
   };
-  $("#daemonPill").onclick = async () => { try { await invoke("start_daemon"); setTimeout(pollDaemon, 800); } catch (e) { toast(e, true); } };
+  $("#daemonPill").onclick = $("#banner button").onclick = async () => { try { await invoke("start_daemon"); setTimeout(pollDaemon, 800); } catch (e) { toast(e, true); } };
   $("#btnUndo").onclick = undo;
   $("#btnRedo").onclick = redo;
   $("#btnZoomIn").onclick = () => setZoom(S.zoom + 0.5);
@@ -1368,7 +1727,19 @@ async function init() {
   toggle("#btnSnap", "snap"); toggle("#btnGrid", "grid");
   $("#stageWrap").addEventListener("wheel", (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(S.zoom + (e.deltaY < 0 ? 0.5 : -0.5)); } }, { passive: false });
   document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
-  window.addEventListener("beforeunload", (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+  // Fechar a janela com alterações pendentes pergunta antes.
+  T.window.getCurrentWindow().onCloseRequested(async (e) => { if (S.dirty) { e.preventDefault(); if (await leaveTheme()) T.window.getCurrentWindow().destroy(); } });
+
+  const wrap = $("#stageWrap");
+  const hasFile = (e) => [...e.dataTransfer.types].includes("Files");
+  window.addEventListener("dragover", (e) => { if (hasFile(e)) { e.preventDefault(); wrap.classList.add("drop"); } });
+  window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) wrap.classList.remove("drop"); });
+  window.addEventListener("drop", (e) => {
+    wrap.classList.remove("drop");
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    if (S.doc && e.dataTransfer.files[0]) dropFile(e.dataTransfer.files[0]);
+  });
 
   requestAnimationFrame(frame);
   setInterval(pollDaemon, 3000);
@@ -1379,6 +1750,7 @@ async function init() {
   await pollTelemetry();
   await loadThemes();
   markDirty(false);
+  if (!localStorage.getItem("welcomed")) { localStorage.setItem("welcomed", "1"); openGallery(true); }
 }
 
 init().catch((e) => toast(String(e), true));

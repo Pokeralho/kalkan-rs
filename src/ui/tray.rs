@@ -3,13 +3,13 @@
 //! (AppIndicator/StatusNotifier) no Linux.
 
 use crate::config::Config;
-use crate::driver::DriverStatus;
+use crate::driver::{DriverStatus, LinkState};
 use crate::driver::DriverCmd;
 use crate::renderer::engine::RenderCmd;
 use anyhow::Result;
 use crossbeam_channel::Sender;
 use std::collections::HashMap;
-use std::sync::atomic::Ordering;
+use crate::telemetry::{self, TelemetryHub};
 use std::sync::Arc;
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
@@ -36,7 +36,13 @@ enum Action {
     Studio,
     OpenThemes,
     OpenConfig,
+    OpenLog,
     Quit,
+}
+
+/// Abre o Kalkan Studio (usado também na primeira execução).
+pub fn open_studio() {
+    Tray::launch_studio();
 }
 
 struct Tray {
@@ -44,6 +50,12 @@ struct Tray {
     render: Sender<RenderCmd>,
     driver: Sender<DriverCmd>,
     status: Arc<DriverStatus>,
+    hub: Arc<TelemetryHub>,
+    /// Primeira linha do menu: situação do display em linguagem comum.
+    status_item: MenuItem,
+    shown_state: LinkState,
+    /// Último brilho mandado ao painel (muda sozinho no horário de descanso).
+    sent_brightness: u32,
     actions: HashMap<MenuId, Action>,
     theme_items: Vec<(String, CheckMenuItem)>,
     themes_menu: Submenu,
@@ -62,8 +74,9 @@ struct Tray {
     hotkeys: Vec<(i32, String)>,
 }
 
-/// Ícone 32x32 gerado em código: anel ciano/magenta sobre fundo escuro.
-fn make_icon() -> Icon {
+/// Ícone 32x32 gerado em código: anel ciano/magenta sobre fundo escuro, com
+/// uma bolinha vermelha no canto quando o display não está funcionando.
+fn make_icon(alert: bool) -> Icon {
     const S: usize = 32;
     let mut rgba = vec![0u8; S * S * 4];
     for y in 0..S {
@@ -80,13 +93,17 @@ fn make_icon() -> Icon {
                 (30.0 + ring * 225.0) as u8,
             );
             rgba[i..i + 4].copy_from_slice(&[r, g, b, (body * 255.0) as u8]);
+            let dot = ((fx - 9.0).powi(2) + (fy - 9.0).powi(2)).sqrt();
+            if alert && dot < 7.0 {
+                rgba[i..i + 4].copy_from_slice(if dot < 5.5 { &[248, 60, 60, 255] } else { &[10, 10, 17, 255] });
+            }
         }
     }
     Icon::from_rgba(rgba, S as u32, S as u32).expect("ícone")
 }
 
 impl Tray {
-    fn new(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>) -> Result<Self> {
+    fn new(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>, hub: Arc<TelemetryHub>) -> Result<Self> {
         let mut actions = HashMap::new();
         let menu = Menu::new();
 
@@ -94,7 +111,7 @@ impl Tray {
         let themes_menu = Submenu::new("Temas", true);
         let mut theme_items = Vec::new();
         for t in cfg.list_themes() {
-            let it = CheckMenuItem::new(&t, true, t == cfg.active_theme, None);
+            let it = CheckMenuItem::new(cfg.theme_name(&t), true, t == cfg.active_theme, None);
             actions.insert(it.id().clone(), Action::Theme(t.clone()));
             themes_menu.append(&it)?;
             theme_items.push((t, it));
@@ -114,10 +131,15 @@ impl Tray {
         }
 
         // FPS
-        let fps_menu = Submenu::new("FPS máximo", true);
+        let fps_menu = Submenu::new("Fluidez das animações", true);
         let mut fps_items = Vec::new();
         for f in [10u32, 15, 20, 24, 30] {
-            let label = if f == 24 { format!("{f} fps (padrão)") } else { format!("{f} fps") };
+            let label = match f {
+                10 => "Econômica (10 fps)".to_string(),
+                24 => "Padrão (24 fps)".to_string(),
+                30 => "Máxima (30 fps)".to_string(),
+                _ => format!("{f} fps"),
+            };
             let it = CheckMenuItem::new(label, true, f == cfg.max_fps, None);
             actions.insert(it.id().clone(), Action::Fps(f));
             fps_menu.append(&it)?;
@@ -125,51 +147,57 @@ impl Tray {
         }
 
         // Rotação
-        let rot_menu = Submenu::new("Rotação", true);
+        let rot_menu = Submenu::new("Posição da imagem", true);
         let mut rot_items = Vec::new();
         for r in [0u32, 90, 180, 270] {
-            let it = CheckMenuItem::new(format!("{r}°"), true, r == cfg.rotation, None);
+            let it = CheckMenuItem::new(if r == 0 { "Normal".to_string() } else { format!("Girar {r}°") }, true, r == cfg.rotation, None);
             actions.insert(it.id().clone(), Action::Rotation(r));
             rot_menu.append(&it)?;
             rot_items.push((r, it));
         }
 
-        let flip_v = CheckMenuItem::new("Inverter verticalmente", true, cfg.flip_vertical, None);
+        let flip_v = CheckMenuItem::new("Virar na vertical", true, cfg.flip_vertical, None);
         actions.insert(flip_v.id().clone(), Action::FlipV);
-        let flip_h = CheckMenuItem::new("Espelhar horizontalmente", true, cfg.flip_horizontal, None);
+        let flip_h = CheckMenuItem::new("Virar na horizontal", true, cfg.flip_horizontal, None);
         actions.insert(flip_h.id().clone(), Action::FlipH);
         rot_menu.append_items(&[&PredefinedMenuItem::separator(), &flip_v, &flip_h])?;
         let autostart_item = CheckMenuItem::new(if cfg!(windows) { "Iniciar com o Windows" } else { "Iniciar com o sistema" }, true, cfg.autostart, None);
         actions.insert(autostart_item.id().clone(), Action::Autostart);
-        let music_item = CheckMenuItem::new("Modo música automático", true, cfg.music_mode, None);
+        let music_item = CheckMenuItem::new("Mostrar a música tocando", true, cfg.music_mode, None);
         actions.insert(music_item.id().clone(), Action::Music);
-        let silent_item = CheckMenuItem::new("Modo silencioso", true, cfg.silent, None);
+        let silent_item = CheckMenuItem::new("Apagar a tela", true, cfg.silent, None);
         actions.insert(silent_item.id().clone(), Action::Silent);
-        let studio = MenuItem::new("Abrir Kalkan Studio…", true, None);
+        let studio = MenuItem::new("Personalizar (Kalkan Studio)…", true, None);
         actions.insert(studio.id().clone(), Action::Studio);
         let reload = MenuItem::new("Recarregar tema", true, None);
         actions.insert(reload.id().clone(), Action::Reload);
         let open_themes = MenuItem::new("Abrir pasta de temas", true, None);
         actions.insert(open_themes.id().clone(), Action::OpenThemes);
-        let open_cfg = MenuItem::new("Editar config.toml", true, None);
+        let open_cfg = MenuItem::new("Editar config.toml (avançado)", true, None);
         actions.insert(open_cfg.id().clone(), Action::OpenConfig);
+        let open_log = MenuItem::new("Abrir registro (log)", true, None);
+        actions.insert(open_log.id().clone(), Action::OpenLog);
         let quit = MenuItem::new("Sair", true, None);
         actions.insert(quit.id().clone(), Action::Quit);
 
+        let shown_state = status.get();
+        let status_item = MenuItem::new(shown_state.label(), false, None);
+        let advanced = Submenu::new("Avançado", true);
+        advanced.append_items(&[&fps_menu, &reload, &open_themes, &open_cfg, &open_log])?;
+
         menu.append_items(&[
+            &status_item,
+            &PredefinedMenuItem::separator(),
             &studio,
             &PredefinedMenuItem::separator(),
             &themes_menu,
             &bright_menu,
-            &fps_menu,
             &rot_menu,
             &music_item,
             &silent_item,
             &autostart_item,
             &PredefinedMenuItem::separator(),
-            &reload,
-            &open_themes,
-            &open_cfg,
+            &advanced,
             &PredefinedMenuItem::separator(),
             &quit,
         ])?;
@@ -177,12 +205,16 @@ impl Tray {
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("Kalkan-RS")
-            .with_icon(make_icon())
+            .with_icon(make_icon(false))
             .build()?;
 
         Ok(Self {
             cfg_mtime: config_mtime(),
             themes_menu,
+            hub,
+            status_item,
+            shown_state,
+            sent_brightness: cfg.effective_brightness(),
             cfg,
             render,
             driver,
@@ -224,12 +256,19 @@ impl Tray {
     }
 
     fn update_tooltip(&mut self) {
-        let conn = if self.status.connected.load(Ordering::Relaxed) { "conectado" } else { "desconectado" };
+        let state = self.status.get();
+        if state != self.shown_state {
+            self.shown_state = state;
+            self.status_item.set_text(state.label());
+            // "Procurando" é passageiro: não alarma.
+            let alert = !matches!(state, LinkState::Connected | LinkState::Connecting);
+            let _ = self.icon.set_icon(Some(make_icon(alert)));
+        }
+        let theme = self.theme_items.iter().find(|(t, _)| *t == self.cfg.active_theme);
         let tip = format!(
-            "Kalkan-RS — {}{}\nDisplay {conn} · brilho {}%",
-            self.cfg.active_theme,
-            if self.cfg.silent { " (silencioso)" } else { "" },
-            self.cfg.brightness
+            "Kalkan-RS: {}\n{}",
+            if self.cfg.silent { "tela apagada".to_string() } else { theme.map(|(_, it)| it.text()).unwrap_or_default() },
+            state.label()
         );
         if tip != self.last_tip {
             let _ = self.icon.set_tooltip(Some(&tip));
@@ -258,7 +297,15 @@ impl Tray {
             return;
         }
         self.cfg_mtime = m;
-        let new = Config::load();
+        // Arquivo no meio de uma edição manual: mantém o que está valendo.
+        let new = match Config::try_load() {
+            Ok(c) => c,
+            Err(e) => {
+                log::warn!("config.toml com erro, mantendo as opções atuais: {e:#}");
+                return;
+            }
+        };
+        self.hub.set_options(telemetry::Options::from_config(&new));
         let old = std::mem::replace(&mut self.cfg, new);
         let c = &self.cfg;
         if c.active_theme != old.active_theme {
@@ -266,9 +313,6 @@ impl Tray {
         }
         if c.silent != old.silent {
             let _ = self.render.send(RenderCmd::Silent(c.silent));
-        }
-        if c.brightness != old.brightness || c.silent != old.silent {
-            let _ = self.driver.send(DriverCmd::Brightness(if c.silent { 0 } else { c.brightness }));
         }
         if (c.music_mode, &c.music_theme, c.music_return_s) != (old.music_mode, &old.music_theme, old.music_return_s) {
             let _ = self.render.send(RenderCmd::Music(c.music_settings()));
@@ -294,8 +338,25 @@ impl Tray {
             self.register_hotkeys();
         }
         log::info!("config.toml alterado externamente; aplicado");
+        self.apply_brightness();
         self.refresh_theme_list();
         self.sync_checks();
+        self.update_tooltip();
+    }
+
+    /// Manda o brilho ao painel se ele mudou (escolha do usuário ou horário de descanso).
+    fn apply_brightness(&mut self) {
+        let b = self.cfg.effective_brightness();
+        if b != self.sent_brightness {
+            self.sent_brightness = b;
+            let _ = self.driver.send(DriverCmd::Brightness(b));
+        }
+    }
+
+    /// Tarefas de 1 em 1 segundo.
+    fn tick(&mut self) {
+        self.poll_external_config();
+        self.apply_brightness();
         self.update_tooltip();
     }
 
@@ -311,7 +372,7 @@ impl Tray {
         });
         for t in list {
             if !self.theme_items.iter().any(|(x, _)| *x == t) {
-                let it = CheckMenuItem::new(&t, true, t == self.cfg.active_theme, None);
+                let it = CheckMenuItem::new(self.cfg.theme_name(&t), true, t == self.cfg.active_theme, None);
                 self.actions.insert(it.id().clone(), Action::Theme(t.clone()));
                 let _ = self.themes_menu.append(&it);
                 self.theme_items.push((t, it));
@@ -332,7 +393,6 @@ impl Tray {
         }
     }
 
-    /// Processa um clique de menu. Retorna `false` para encerrar.
     /// Linux: não há API padrão de atalho global no Wayland. Os atalhos são
     /// configurados no ambiente gráfico chamando `kalkan-rs --next-theme` etc.
     #[cfg(target_os = "linux")]
@@ -374,6 +434,7 @@ impl Tray {
 
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     fn on_hotkey(&mut self, id: i32) {
+        self.poll_external_config();
         let Some(target) = self.hotkeys.iter().find(|(i, _)| *i == id).map(|(_, t)| t.clone()) else { return };
         let themes = self.cfg.list_themes();
         let name = match target.as_str() {
@@ -402,7 +463,10 @@ impl Tray {
         self.update_tooltip();
     }
 
+    /// Processa um clique de menu. Retorna `false` para encerrar.
     fn handle(&mut self, id: &MenuId) -> bool {
+        // Uma mudança do Studio no último segundo não pode ser desfeita pelo `save` abaixo.
+        self.poll_external_config();
         let Some(action) = self.actions.get(id) else { return true };
         match action {
             Action::Theme(t) => {
@@ -411,9 +475,6 @@ impl Tray {
             }
             Action::Brightness(b) => {
                 self.cfg.brightness = *b;
-                if !self.cfg.silent {
-                    let _ = self.driver.send(DriverCmd::Brightness(*b));
-                }
             }
             Action::Fps(f) => {
                 self.cfg.max_fps = *f;
@@ -426,8 +487,6 @@ impl Tray {
             Action::Silent => {
                 self.cfg.silent = !self.cfg.silent;
                 let _ = self.render.send(RenderCmd::Silent(self.cfg.silent));
-                let b = if self.cfg.silent { 0 } else { self.cfg.brightness };
-                let _ = self.driver.send(DriverCmd::Brightness(b));
             }
             Action::Autostart => {
                 self.cfg.autostart = !self.cfg.autostart;
@@ -457,15 +516,23 @@ impl Tray {
                 Self::launch_studio();
                 return true;
             }
-            Action::OpenThemes => Self::open(&self.cfg.themes_path()),
+            Action::OpenThemes => {
+                Self::open(&self.cfg.themes_path());
+                return true;
+            }
             Action::OpenConfig => {
-                self.cfg.save();
                 Self::open(&Config::path());
+                return true;
+            }
+            Action::OpenLog => {
+                Self::open(&Config::base_dir().join("kalkan-rs.log"));
+                return true;
             }
             Action::Quit => return false,
         }
         self.cfg.save();
         self.cfg_mtime = config_mtime();
+        self.apply_brightness();
         self.sync_checks();
         self.update_tooltip();
         true
@@ -479,11 +546,11 @@ fn config_mtime() -> Option<std::time::SystemTime> {
 /// Bloqueia a thread principal no loop de mensagens até o usuário escolher "Sair".
 /// Linux: loop do GTK (o tray-icon usa AppIndicator/StatusNotifierItem).
 #[cfg(target_os = "linux")]
-pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>) -> Result<Config> {
+pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>, hub: Arc<TelemetryHub>) -> Result<Config> {
     use std::cell::RefCell;
     use std::rc::Rc;
     gtk::init()?;
-    let tray = Rc::new(RefCell::new(Tray::new(cfg, render, driver, status)?));
+    let tray = Rc::new(RefCell::new(Tray::new(cfg, render, driver, status, hub)?));
     tray.borrow_mut().update_tooltip();
     tray.borrow_mut().register_hotkeys();
     let t = tray.clone();
@@ -498,8 +565,7 @@ pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, st
         }
         ticks += 1;
         if ticks % 10 == 0 {
-            tr.poll_external_config();
-            tr.update_tooltip();
+            tr.tick();
         }
         gtk::glib::ControlFlow::Continue
     });
@@ -509,8 +575,8 @@ pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, st
 }
 
 #[cfg(windows)]
-pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>) -> Result<Config> {
-    let mut tray = Tray::new(cfg, render, driver, status)?;
+pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, status: Arc<DriverStatus>, hub: Arc<TelemetryHub>) -> Result<Config> {
+    let mut tray = Tray::new(cfg, render, driver, status, hub)?;
     tray.update_tooltip();
     tray.register_hotkeys();
     unsafe {
@@ -522,8 +588,7 @@ pub fn run(cfg: Config, render: Sender<RenderCmd>, driver: Sender<DriverCmd>, st
                 tray.on_hotkey(msg.wParam.0 as i32);
             }
             if msg.message == WM_TIMER {
-                tray.poll_external_config();
-                tray.update_tooltip();
+                tray.tick();
             }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);

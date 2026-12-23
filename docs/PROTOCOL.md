@@ -93,27 +93,30 @@ Um `config.ini` ao lado da DLL com o conteúdo abaixo liga o log interno em `deb
 debug=9
 ```
 
-## Por que manter a DLL (Windows)
+## Custo do envio (Windows)
 
-Medindo o tempo de CPU da thread do driver separado em kernel e usuário, a 20 fps:
+CPU do processo inteiro, contada em ciclos, com quadros sempre diferentes no mesmo aparelho (`kalkan-rs --bench-display native|dll [fps] [segundos]`):
 
-| Modo | % de um núcleo |
-|---|---|
-| Kernel | 4–6% |
-| Usuário | 0,3–1,5% |
+| Driver | CPU a 24 fps | Quadro (mediana / p99) | Máximo | CPU no máximo |
+|---|---|---|---|---|
+| Nativo | 1,7% de um núcleo | 21,9 / 22,4 ms | 38,8 fps | 2,8% |
+| `LcdComm.dll` | 12,6% | 21,9 / 22,2 ms | 38,8 fps | 26,1% |
 
-O tempo de kernel é o `usbser.sys` transferindo cerca de 3 MB/s, e cresce com os bytes enviados. O código da própria DLL responde por menos de 0,1% da CPU total. Reimplementar o protocolo não traria ganho relevante. O que reduz o custo é enviar menos bytes:
+O tempo por quadro é limitado pelo próprio display. A diferença de CPU vem do número de transferências: cada bloco custa consulta, resposta e dados, não importa o tamanho. Consultando sem pausa são cerca de 178 blocos por quadro. O driver nativo ajusta uma pausa curta entre os blocos conforme o espaço livre anunciado e envia cerca de 16.
 
-- limitar o FPS (`max_fps`, padrão 24);
-- descartar quadros idênticos ao anterior, o que o driver já faz.
+Um espaço anunciado de 512 bytes ou mais precisa ser respondido com dados: a DLL nunca consulta de novo nesse caso, e o driver nativo segue a mesma regra.
 
-## Driver nativo (Linux)
+## Driver nativo
 
-No Linux não existe a DLL, então o protocolo acima foi reimplementado em `src/driver/serial_linux.rs`:
+O protocolo acima está reimplementado em `src/driver/serial.rs`, com testes contra um aparelho simulado. O Linux sempre o usa; o Windows também, e só recorre à DLL se o aparelho não responder.
+
+No Windows (`port_windows.rs`), a porta é a COM cuja chave em `Enum\USB\VID_1B80&PID_B550` está também em `HARDWARE\DEVICEMAP\SERIALCOMM`, ou seja, conectada agora.
+
+No Linux (`port_linux.rs`):
 
 - a porta é a `/dev/ttyACM*` cujo dispositivo USB tem `idVendor=1b80` e `idProduct=b550` (lido em `/sys/class/tty/ttyACM*/device/..`);
 - termios em modo raw 8N1, `O_NONBLOCK` + `poll()` com timeouts, sem thread extra;
 - handshake, envio de quadro e comandos seguem exatamente as seções anteriores;
 - a regra `packaging/linux/70-kalkan-rs.rules` dá acesso ao usuário logado (`uaccess`) e marca a porta com `ID_MM_DEVICE_IGNORE` para o ModemManager não mandar comandos AT ao display.
 
-No hardware de teste, o driver nativo usa cerca de 1,9% de um núcleo em kernel e 0,4% em usuário durante a animação da tela de inicialização.
+No hardware de teste, no Linux, o driver nativo usa cerca de 1,9% de um núcleo em kernel e 0,4% em usuário durante a animação da tela de inicialização.
