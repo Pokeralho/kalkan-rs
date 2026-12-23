@@ -2,6 +2,40 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.7.0] — 2026-12-23
+
+### Adicionado
+- **Driver nativo no Windows** (`driver = "auto" | "native" | "dll"`): o Kalkan-RS fala com o display direto pela porta COM, sem precisar do software oficial. A 24 fps, usou 1,7% de um núcleo, contra 12,6% com a `LcdComm.dll`, no mesmo tempo por quadro. A DLL fica só de reserva.
+- **Situação do display** na primeira linha do menu da bandeja, no ícone (ponto vermelho) e no Studio, com o motivo: cabo, porta em uso por outro programa ou aparelho sem resposta.
+- **Galeria de temas** no Studio, com miniaturas reais e os botões usar, editar, exportar, importar (`.kalkan`) e excluir (vai para `.lixeira`).
+- **Trocar as cores do tema inteiro** com um controle e **arrastar foto, GIF ou vídeo** para a janela.
+- **Horário de descanso:** brilho reduzido ou tela apagada em um intervalo do dia.
+- Clima pelo nome da cidade, lista de programas abertos nos gatilhos e condições sem precisar escrever fórmulas.
+- `kalkan-rs --diagnose`, um resumo para pedidos de ajuda, e `--bench-display`, que mede o envio ao display.
+- Reconexão mais rápida quando o cabo é solto.
+
+### Alterado
+- O Studio mostra nomes em linguagem comum; o resto fica em "Mostrar opções avançadas".
+- Na primeira execução, ou ao abrir o programa de novo, o Studio aparece.
+- GPU, disco, letras e clima passam a valer sem reiniciar o serviço.
+- Menos CPU no programa inteiro: ~0,22% com fundo animado (era ~0,89%) e ~0,03% com tema estático (era ~0,11%).
+- Só as camadas em movimento são redesenhadas entre duas leituras de dados.
+- O pacote de Linux passa a ser compilado e testado no GitHub e exige glibc 2.39 (era 2.43).
+- A lista de processos só é lida quando algum gatilho ou tema a usa.
+
+### Corrigido
+- Um `config.toml` com erro era substituído pelos padrões; agora o arquivo é copiado para `config.toml.invalido` e o serviço em execução mantém as opções atuais.
+- O Studio podia desfazer mudanças feitas pela bandeja enquanto estava aberto.
+- O config podia ser lido pela metade durante a gravação.
+- No Windows, 24 quadros por segundo configurados viravam cerca de 20.
+- Fechar o Studio ou criar um tema descartava alterações sem perguntar.
+- Depois de desfazer, editar o fundo não tinha efeito.
+- Importar um arquivo com nome repetido apagava o anterior.
+- Camadas com brilho perdiam as bordas suavizadas e as partes translúcidas (o trilho dos medidores do Dark Hub, por exemplo).
+- A letra podia trocar de linha com até 1 segundo de atraso.
+- No Cyberpunk, o nome da música passava por cima do título.
+- `hold_s`/`release_s` com valores enormes derrubavam o serviço.
+
 ## [0.6.0] — 2026-12-06
 
 ### Adicionado

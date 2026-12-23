@@ -229,9 +229,6 @@ impl Canvas {
 
     /// Compõe uma camada pré-multiplicada com opacidade global e deslocamento vertical.
     pub fn composite_alpha(&mut self, layer: &Canvas, alpha: f32, dy: i32) {
-        if alpha >= 0.999 && dy == 0 {
-            return self.composite(layer);
-        }
         let k = (alpha.clamp(0.0, 1.0) * 256.0) as u32;
         let Some((bx0, by0, bx1, by1)) = layer.alpha_bbox() else { return };
         if k == 0 {

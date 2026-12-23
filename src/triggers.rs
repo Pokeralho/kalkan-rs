@@ -92,6 +92,51 @@ pub fn scan_processes() -> (HashSet<String>, String) {
     (names, fg)
 }
 
+/// Programas com janela visível: (executável, título), para o usuário escolher.
+#[cfg(windows)]
+pub fn windowed_apps() -> Vec<(String, String)> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, TRUE};
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible};
+
+    unsafe extern "system" fn each(h: HWND, out: LPARAM) -> BOOL {
+        let out = &mut *(out.0 as *mut Vec<(String, String)>);
+        let mut title = [0u16; 128];
+        let n = GetWindowTextW(h, &mut title) as usize;
+        if n == 0 || !IsWindowVisible(h).as_bool() {
+            return TRUE;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+            let mut path = [0u16; 1024];
+            let mut len = path.len() as u32;
+            if QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut len).is_ok() {
+                let path = String::from_utf16_lossy(&path[..len as usize]);
+                let exe = path.rsplit('\\').next().unwrap_or_default().to_string();
+                out.push((exe, String::from_utf16_lossy(&title[..n])));
+            }
+            let _ = CloseHandle(p);
+        }
+        TRUE
+    }
+
+    let mut v: Vec<(String, String)> = Vec::new();
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut v as *mut _ as isize)) };
+    v.sort_by_key(|(e, _)| e.to_lowercase());
+    v.dedup_by_key(|(e, _)| e.to_lowercase());
+    v
+}
+
+/// Linux: não há como listar janelas no Wayland; oferece os processos.
+#[cfg(target_os = "linux")]
+pub fn windowed_apps() -> Vec<(String, String)> {
+    let mut v: Vec<_> = scan_processes().0.into_iter().filter(|n| !n.ends_with(".exe")).map(|n| (n, String::new())).collect();
+    v.sort();
+    v
+}
+
 /// Linux: nomes de `/proc/*/comm` e do argv[0] (inclui jogos via Wine/Proton,
 /// que aparecem como `GTA5.exe`). Nomes sem extensão também entram com `.exe`,
 /// para que "firefox" e "firefox.exe" funcionem igual nos gatilhos. A janela em
@@ -139,6 +184,11 @@ fn normalize_exe(s: &str) -> String {
 
 // ───────────────────────────── Avaliação ─────────────────────────────
 
+/// Segundos do config → duração (`from_secs_f32` entra em pânico com `inf` ou valores enormes).
+fn secs(v: f32) -> Duration {
+    Duration::from_secs_f32(v.max(0.0).min(86_400.0))
+}
+
 struct Rule {
     def: TriggerDef,
     exes: Vec<String>,
@@ -177,6 +227,11 @@ impl TriggerEngine {
         self.rules.is_empty()
     }
 
+    /// Alguma regra depende da lista de programas?
+    pub fn uses_apps(&self) -> bool {
+        self.rules.iter().any(|r| r.def.kind == "process")
+    }
+
     /// Tema que deve sobrepor o atual agora (ou `None`).
     pub fn evaluate(&mut self, snap: &Snapshot) -> Option<String> {
         let now = Instant::now();
@@ -202,8 +257,8 @@ impl TriggerEngine {
                 _ => r.expr.as_ref().and_then(|e| e.eval(&env)).is_some_and(|v| v != 0.0),
             };
             let default_hold = if r.def.kind == "condition" { 3.0 } else { 0.0 };
-            let hold = Duration::from_secs_f32(r.def.hold_s.unwrap_or(default_hold).max(0.0));
-            let release = Duration::from_secs_f32(r.def.release_s.unwrap_or(5.0).max(0.0));
+            let hold = secs(r.def.hold_s.unwrap_or(default_hold));
+            let release = secs(r.def.release_s.unwrap_or(5.0));
             if raw {
                 r.false_since = None;
                 let since = *r.true_since.get_or_insert(now);

@@ -48,9 +48,7 @@ O mesmo display e o mesmo protocolo aparecem no software GAMDIAS ZEUS CAST. Por 
 ### Windows
 
 1. Baixe `Kalkan-RS-x.y.z-win-x64.zip` da [última release](https://github.com/Pokeralho/kalkan-rs/releases/latest) e extraia em qualquer pasta (por exemplo, `C:\Tools\Kalkan-RS`).
-2. Mantenha o **software oficial da Kalkan instalado**, mas **fechado**:
-   - o Kalkan-RS conversa com o display pela `LcdComm.dll` do fabricante, procurada em `C:\Program Files\KALKAN\` e não redistribuída aqui;
-   - dois programas não podem usar a mesma porta COM ao mesmo tempo.
+2. **Feche o software oficial da Kalkan**, se você o tiver: dois programas não podem usar o display ao mesmo tempo. Ele não precisa estar instalado, porque o Kalkan-RS tem driver próprio.
 3. Execute `kalkan-rs.exe`. Um ícone aparece na bandeja do Windows, e o display mostra a tela de inicialização e depois o tema ativo.
 
 Para iniciar junto com o Windows, use qualquer uma destas opções:
@@ -66,7 +64,7 @@ Requisitos: Windows 10 ou 11, 64 bits. O Kalkan Studio usa o WebView2, que já v
 
 ### Linux
 
-Testado no CachyOS (Arch) com KDE Plasma em Wayland. O pacote pronto exige glibc 2.43 ou mais nova (Arch, CachyOS, Fedora e outras distros rolling atuais); em distros mais antigas, [compile a partir do código](#compilando). No Linux, o Kalkan-RS tem um **driver nativo**: fala o protocolo do display direto pela `/dev/ttyACM*`, sem DLL do fabricante e sem o software oficial.
+Testado no CachyOS (Arch) com KDE Plasma em Wayland. O pacote pronto exige glibc 2.39 ou mais nova (Ubuntu 24.04, Fedora atual, Arch, CachyOS); em distros mais antigas, [compile a partir do código](#compilando). No Linux, o Kalkan-RS tem um **driver nativo**: fala o protocolo do display direto pela `/dev/ttyACM*`, sem DLL do fabricante e sem o software oficial.
 
 1. Instale as dependências:
 
@@ -112,12 +110,13 @@ Diferenças em relação ao Windows:
 ## Recursos
 
 ### Serviço do display
-- **Leve**: ~22 MB de RAM e ~0,04% de CPU com temas estáticos. Sem .NET e sem ffmpeg embutido.
-- **Driver**:
+- **Leve**: ~22 MB de RAM e ~0,03% de CPU com temas estáticos. Sem .NET e sem ffmpeg embutido.
+- **Driver próprio**, que dispensa a DLL do fabricante e o software oficial e gasta cerca de 7 vezes menos CPU que a DLL:
   - quadros em triple buffer, que nunca travam a renderização;
   - keep-alive e reconexão automática quando o cabo USB volta;
   - quadros idênticos não são reenviados.
-- **Menu da bandeja**: temas, brilho, FPS máximo, rotação, inverter/espelhar, modo silencioso, modo música automático, iniciar com o Windows, recarregar e atalho para o Kalkan Studio. Mudanças feitas pelo Studio no `config.toml` são aplicadas em até um segundo.
+- **Menu da bandeja**: situação do display em linguagem comum (cabo, porta em uso, sem resposta), temas, brilho, posição da imagem, modo música, apagar a tela, iniciar com o Windows e atalho para o Kalkan Studio. Mudanças feitas pelo Studio no `config.toml` são aplicadas em até um segundo.
+- **Horário de descanso**: reduz o brilho ou apaga a tela em um período do dia.
 - **Tela de inicialização**: um floco animado do Dark Hub. É um tema comum, que pode ser editado ou trocado.
 
 ### Modo música
@@ -179,10 +178,17 @@ Referência completa: [docs/THEMES.md](./docs/THEMES.md).
 
 O Kalkan Studio é um editor visual (Tauri 2), aberto pela bandeja. O canvas é desenhado pelo mesmo motor que alimenta o display, com telemetria ao vivo: o que você vê é exatamente o que o cooler mostra.
 
+- **Galeria de temas** com miniaturas ao vivo: usar, editar, exportar, importar (`.kalkan`) e excluir.
+- **Linguagem comum** por padrão; fórmulas e ajustes técnicos ficam em "Mostrar opções avançadas".
+- **Personalização rápida**: solte uma foto, GIF ou vídeo na janela, ou troque as cores do tema inteiro com um controle.
 - **Canvas**: mover e redimensionar com guias magnéticas, editar pontos de formas, reordenar, ocultar e travar camadas, desfazer/refazer.
 - **Inspector**: seletor de cor com alfa, editor de degradê, chips de placeholders e busca de fontes do sistema.
 - **Blocos prontos**: player de música completo, relógio, cards de CPU/GPU, gráfico de rede, medidor líquido.
-- **Ajustes do display**: brilho, FPS, orientação, tela de inicialização, modo música, letras e backend de GPU.
+- **Ajustes do display**: brilho, horário de descanso, orientação, gatilhos, tela de inicialização, modo música, letras e clima por cidade.
+
+<p align="center">
+  <img src="./docs/img/studio_gallery.png" width="94%" alt="Galeria de temas do Kalkan Studio" />
+</p>
 
 <p align="center">
   <img src="./docs/img/studio_now_playing.png" width="94%" alt="Kalkan Studio editando o tema Now Playing" />
@@ -202,6 +208,8 @@ O `config.toml` é criado ao lado do executável. Todas as opções estão em [c
 | `autostart` | `false` | Iniciar com o Windows (usuário atual, sem admin) |
 | `[[triggers]]` | — | Gatilhos de tema: `kind = "process"`, `"condition"` ou `"hotkey"` (veja abaixo) |
 | `brightness` | `80` | Brilho do painel (0–100) |
+| `driver` | `"auto"` | `auto` (nativo, com a DLL do fabricante de reserva), `native` ou `dll` |
+| `night_mode`, `night_from`, `night_to`, `night_brightness` | `false`, `"23:00"`, `"07:00"`, `10` | Horário de descanso (`0` = tela apagada) |
 | `max_fps` | `24` | 1–30. Fundos animados custam CPU proporcional ao FPS |
 | `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientação (180° corresponde à montagem do Kalkan Aura LCD 240) |
 | `music_mode` / `music_theme` | `true` / `"now_playing"` | Troca para o tema de música enquanto algo toca |
@@ -229,7 +237,7 @@ key = "F23"
 theme = "@next"
 ```
 
-Linha de comando: `--theme <nome>`, `--no-tray`, `--autostart on|off`, `--preview <tema> [saida.png]`, `--record <tema> <saida.gif> [s]`, `--list-themes`, `--verbose`.
+Linha de comando: `--theme <nome>`, `--no-tray`, `--autostart on|off`, `--preview <tema> [saida.png]`, `--record <tema> <saida.gif> [s]`, `--list-themes`, `--diagnose`, `--bench-display <auto|native|dll> [fps] [s]`, `--verbose`.
 
 ## Desempenho
 
@@ -237,11 +245,11 @@ Medições em um Ryzen de 16 threads com uma RTX 5060.
 
 | Cenário | CPU total | RAM privada |
 |---|---|---|
-| Tema estático (relógio, telemetria) | ~0,04% | ~19 MB |
-| Modo música (capa, player, letra) | ~0,1% | ~23 MB |
-| Fundo animado, 24 FPS | ~0,3–0,45% | ~22 MB |
+| Tema estático (relógio, telemetria) | ~0,03% | ~20 MB |
+| Modo música (capa, título rolando, letra) | ~0,26% | ~20 MB |
+| Fundo animado (GIF a 20 FPS) | ~0,22% | ~23 MB |
 
-Cerca de 85% da CPU gasta em fundos animados é do driver serial USB do Windows (`usbser.sys`), que move ~3 MB/s. Por isso o FPS é configurável. O protocolo obtido por engenharia reversa está documentado em [docs/PROTOCOL.md](./docs/PROTOCOL.md).
+A CPU é contada em ciclos do processo inteiro. Na mesma medição, a versão 0.6.0 (que usava a `LcdComm.dll` do fabricante) gastou ~0,11% com o tema estático e ~0,89% com o animado. O protocolo obtido por engenharia reversa está documentado em [docs/PROTOCOL.md](./docs/PROTOCOL.md).
 
 ---
 
@@ -261,6 +269,6 @@ O build gera `kalkan-rs` (serviço) e `kalkan-studio` (editor) em `target/releas
 
 ## Aviso
 
-Projeto independente, sem afiliação com a Kalkan ou a GAMDIAS. Ele não inclui nem redistribui nenhum arquivo do fabricante: no Windows, usa a `LcdComm.dll` já instalada pelo software oficial. Use por sua conta e risco.
+Projeto independente, sem afiliação com a Kalkan ou a GAMDIAS. Ele não inclui nem redistribui nenhum arquivo do fabricante: o driver do display é uma implementação própria do protocolo, e a `LcdComm.dll` do fabricante só serve de reserva se já estiver instalada. Use por sua conta e risco.
 
 Distribuído sob a [licença MIT](./LICENSE).

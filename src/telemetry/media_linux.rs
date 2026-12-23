@@ -97,6 +97,11 @@ pub struct MediaCollector {
 }
 
 impl MediaCollector {
+    /// Liga/desliga a busca de letras.
+    pub fn set_lyrics(&mut self, on: bool) {
+        self.lyrics = on.then(LyricsService::new);
+    }
+
     pub fn new(lyrics: bool) -> Self {
         Self {
             conn: None,

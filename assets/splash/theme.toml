@@ -47,12 +47,12 @@ paths = [
 ]
 repeat = 6
 stroke = "$ice"
-stroke_width = 7
+stroke_width = 4.5
 z = 2
 animation = "spin"
 animation_speed = 0.22
-glow = "$ice"
-glow_radius = 8
+glow = "$ice/45"
+glow_radius = 7
 
 # Núcleo
 [[widgets.shape]]

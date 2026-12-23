@@ -1,5 +1,5 @@
 //! Kalkan-RS — painel e driver de alta performance para o display AIO
-//! KALKAN / GAMDIAS ZEUS CAST (320x240 RGB565 via LcdComm.dll).
+//! KALKAN / GAMDIAS ZEUS CAST (320x240 RGB565).
 //!
 //! Threads:
 //! * principal  – System Tray + loop de mensagens Win32
@@ -38,7 +38,7 @@ impl log::Log for Logger {
         if !self.enabled(r.metadata()) {
             return;
         }
-        let line = format!("{} {:<5} {}\n", chrono::Local::now().format("%H:%M:%S%.3f"), r.level(), r.args());
+        let line = format!("{} {:<5} {}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f"), r.level(), r.args());
         let _ = std::io::stderr().write_all(line.as_bytes());
         if let Some(f) = &self.file {
             let _ = f.lock().unwrap().write_all(line.as_bytes());
@@ -80,6 +80,9 @@ USO:
   kalkan-rs --set-theme <tema>    troca o tema do serviço em execução
   kalkan-rs --next-theme          próximo tema (--previous-theme: anterior)
   kalkan-rs --autostart on|off    inicia (ou não) junto com o sistema
+  kalkan-rs --diagnose            mostra o que o programa encontrou (display, driver)
+  kalkan-rs --bench-display <auto|native|dll> [fps] [segundos]
+                                  mede o envio ao display (feche o serviço antes)
   kalkan-rs --list-themes         lista os temas disponíveis
   kalkan-rs --verbose             log detalhado (kalkan-rs.log)
 ";
@@ -94,6 +97,8 @@ struct Args {
     /// Troca o tema do serviço em execução: nome, "@next" ou "@previous".
     switch: Option<String>,
     list: bool,
+    diagnose: bool,
+    bench: Option<(String, u32, u64)>,
     verbose: bool,
 }
 
@@ -106,6 +111,12 @@ fn parse_args() -> Args {
             "--no-tray" => a.no_tray = true,
             "--verbose" | "-v" => a.verbose = true,
             "--list-themes" => a.list = true,
+            "--bench-display" => {
+                let kind = it.next().unwrap_or_else(|| "auto".into());
+                let mut num = |d: u64| it.peek().and_then(|s| s.parse().ok()).inspect(|_| { it.next(); }).unwrap_or(d);
+                a.bench = Some((kind, num(24) as u32, num(10).clamp(1, 120)));
+            }
+            "--diagnose" => a.diagnose = true,
             "--preview" => {
                 let mut pos = Vec::new();
                 while let Some(p) = it.peek() {
@@ -194,11 +205,54 @@ fn single_instance() -> bool {
     ok
 }
 
+/// Resumo para pedidos de ajuda: não abre o display nem altera arquivos.
+fn diagnose() {
+    let cfg = Config::try_load();
+    let running = !single_instance();
+    let (port, state) = driver::serial::probe();
+    println!("kalkan-rs {} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
+    println!("pasta:        {}", Config::base_dir().display());
+    println!("config.toml:  {}", cfg.as_ref().map(|_| "ok".to_string()).unwrap_or_else(|e| format!("{e:#}")));
+    println!("serviço:      {}", if running { "em execução" } else { "parado" });
+    println!("display:      {}", port.map(|p| p.display().to_string()).unwrap_or_else(|| "não encontrado no USB".into()));
+    match (running, state) {
+        (true, _) => println!("situação:     {}", std::fs::read_to_string(driver::status_path()).unwrap_or_else(|_| "sem informação".into())),
+        (false, driver::LinkState::NoAnswer) => println!("situação:     porta livre, pronta para uso"),
+        (false, s) => println!("situação:     {}", s.label()),
+    }
+    #[cfg(windows)]
+    println!(
+        "LcdComm.dll:  {}",
+        if std::path::Path::new(driver::lcd_comm::DEFAULT_DLL).is_file() { "instalada" } else { "ausente (não faz falta)" }
+    );
+}
+
 fn main() {
     attach_parent_console();
     let args = parse_args();
     init_logger(args.verbose);
 
+    if args.diagnose {
+        diagnose();
+        return;
+    }
+
+    if let Some((kind, fps, secs)) = args.bench {
+        if !single_instance() {
+            eprintln!("feche o Kalkan-RS antes de medir");
+            std::process::exit(1);
+        }
+        match driver::bench(&kind, fps, secs) {
+            Ok(r) => println!("{r}"),
+            Err(e) => {
+                eprintln!("erro: {e:#}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
+    let first_run = !Config::path().exists();
     let mut cfg = Config::load();
     if let Some(t) = &args.theme {
         cfg.active_theme = t.clone();
@@ -270,7 +324,11 @@ fn main() {
     }
 
     if !single_instance() {
-        log::error!("kalkan-rs já está em execução");
+        // Quem clica de novo no programa quer ver alguma coisa: abre o Studio.
+        log::info!("kalkan-rs já está em execução");
+        if !args.no_tray {
+            ui::tray::open_studio();
+        }
         return;
     }
     log::info!("kalkan-rs {} iniciando (tema '{}')", env!("CARGO_PKG_VERSION"), cfg.active_theme);
@@ -285,11 +343,12 @@ fn main() {
     let driver_thread = {
         let (frames, status) = (frames.clone(), status.clone());
         let dll = cfg.dll_path.clone();
-        let bright = if cfg.silent { 0 } else { cfg.brightness };
+        let kind = cfg.driver.clone();
+        let bright = cfg.effective_brightness();
         let rot = cfg.rotation_index();
         std::thread::Builder::new()
             .name("driver".into())
-            .spawn(move || driver::run_driver_thread(dll, frames, drv_rx, status, bright, rot))
+            .spawn(move || driver::run_driver_thread(kind, dll, frames, drv_rx, status, bright, rot))
             .expect("thread do driver")
     };
 
@@ -316,8 +375,11 @@ fn main() {
         log::info!("modo sem bandeja; Ctrl+C para sair");
         let _ = render_thread.join();
     } else {
-        match ui::tray::run(cfg.clone(), ren_tx.clone(), drv_tx.clone(), status) {
-            Ok(final_cfg) => cfg = final_cfg,
+        if first_run {
+            ui::tray::open_studio();
+        }
+        match ui::tray::run(cfg.clone(), ren_tx.clone(), drv_tx.clone(), status, hub.clone()) {
+            Ok(final_cfg) => final_cfg.save(),
             Err(e) => {
                 log::error!("system tray indisponível: {e:#}");
                 let _ = render_thread.join();
@@ -326,7 +388,6 @@ fn main() {
     }
 
     log::info!("encerrando");
-    cfg.save();
     let _ = ren_tx.send(RenderCmd::Quit);
     let _ = drv_tx.send(DriverCmd::Shutdown);
     frames.poke();

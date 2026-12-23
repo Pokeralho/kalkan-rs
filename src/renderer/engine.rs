@@ -106,6 +106,14 @@ fn build_palette(p: &BTreeMap<String, String>) -> Palette {
     out
 }
 
+/// O que está abaixo e acima das camadas em movimento, já desenhado.
+struct Settled {
+    first: usize,
+    last: usize,
+    below: Canvas,
+    above: Option<Canvas>,
+}
+
 pub struct Theme {
     palette: Palette,
     /// Paleta do arquivo (sem as cores da capa).
@@ -125,6 +133,11 @@ pub struct Theme {
     overlay: Canvas,
     /// Camadas estáticas da base da pilha, rasterizadas uma única vez.
     static_base: Option<(usize, Canvas)>,
+    /// Camadas paradas entre duas leituras de dados (ver `refresh_overlay`).
+    settled: Option<Settled>,
+    /// Camadas que se moveram no último desenho.
+    moving: Vec<bool>,
+    uses_lyrics: bool,
     pub bg: Background,
     pub dim: f32,
     pub widgets: Vec<Widget>,
@@ -135,6 +148,11 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// O tema mostra o programa em primeiro plano?
+    pub fn uses_apps(&self) -> bool {
+        self.defs.text.iter().any(|t| t.text.contains("foreground_app"))
+    }
+
     pub fn read_file(dir: &Path) -> Result<ThemeFile> {
         let path = dir.join("theme.toml");
         let src = std::fs::read_to_string(&path).with_context(|| format!("lendo {}", path.display()))?;
@@ -180,6 +198,9 @@ impl Theme {
             bg_def: file.background.clone(),
             overlay: Canvas::new(),
             static_base: None,
+            settled: None,
+            moving: Vec::new(),
+            uses_lyrics: false,
             uses_seconds: widgets.iter().any(Widget::uses_seconds),
             uses_time: widgets.iter().any(Widget::uses_time),
             bg,
@@ -237,6 +258,9 @@ impl Theme {
             bg_def: BackgroundDef::default(),
             overlay: Canvas::new(),
             static_base: None,
+            settled: None,
+            moving: Vec::new(),
+            uses_lyrics: false,
             bg: Background::Solid(0x1A0000),
             dim: 0.0,
             widgets,
@@ -293,6 +317,9 @@ impl Theme {
         self.widgets = fresh;
         self.defs = defs.clone();
         self.static_base = None;
+        self.settled = None;
+        self.moving.clear();
+        self.uses_lyrics = self.widgets.iter().any(Widget::uses_lyrics);
         self.fallbacks = fonts.fallbacks().to_vec();
         self.uses_seconds = self.widgets.iter().any(Widget::uses_seconds);
         self.uses_time = self.widgets.iter().any(Widget::uses_time);
@@ -305,6 +332,13 @@ impl Theme {
 
     /// Redesenha a camada de widgets. Retorna `true` se algum widget ainda anima.
     pub fn update_overlay(&mut self, snap: &Snapshot, dt: f32) -> bool {
+        self.refresh_overlay(snap, dt, true)
+    }
+
+    /// Como `update_overlay`, mas com `fresh = false` (dados e relógio iguais aos da
+    /// última chamada) só redesenha o que está em movimento: um título rolando não
+    /// refaz a capa, as sombras e a letra a cada quadro.
+    pub fn refresh_overlay(&mut self, snap: &Snapshot, dt: f32, fresh: bool) -> bool {
         // Capa da música: fundo desfocado e paleta $album_*.
         if let Background::Album(a) = &mut self.bg {
             a.sync(snap.media_art.as_deref());
@@ -316,7 +350,7 @@ impl Theme {
             let defs = self.defs.clone();
             self.set_widgets(&defs);
         }
-        let env = Env { snap, now: Local::now(), t: self.start.elapsed().as_secs_f32() };
+        let env = Env { snap, now: Local::now(), t: self.start.elapsed().as_secs_f32(), t_read: Default::default() };
         let ctx = FrameCtx { env, dt, fallbacks: &self.fallbacks };
         // Prefixo estático (painéis, véus, formas fixas) vem do cache.
         if self.static_base.is_none() {
@@ -330,9 +364,44 @@ impl Theme {
         let (n, base) = self.static_base.as_ref().unwrap();
         let n = *n;
         self.overlay.pixels.copy_from_slice(&base.pixels);
+        if fresh || self.moving.len() != self.widgets.len() {
+            self.settled = None;
+            self.moving.clear();
+            self.moving.resize(self.widgets.len(), false);
+            let mut animating = false;
+            for (w, moving) in self.widgets.iter_mut().zip(&mut self.moving).skip(n) {
+                ctx.env.t_read.set(false);
+                let a = w.draw(&mut self.overlay, &mut self.scratch, &ctx);
+                animating |= a;
+                *moving = a || ctx.env.t_read.get();
+            }
+            return animating;
+        }
+        if self.settled.is_none() {
+            let first = self.moving.iter().position(|m| *m).unwrap_or(self.widgets.len()).max(n);
+            let last = self.moving.iter().rposition(|m| *m).map_or(first, |i| i + 1).max(first);
+            let mut below = Canvas::new();
+            below.pixels.copy_from_slice(&base.pixels);
+            for w in &mut self.widgets[n..first] {
+                w.draw(&mut below, &mut self.scratch, &ctx);
+            }
+            let above = (last < self.widgets.len()).then(|| {
+                let mut c = Canvas::new();
+                for w in &mut self.widgets[last..] {
+                    w.draw(&mut c, &mut self.scratch, &ctx);
+                }
+                c
+            });
+            self.settled = Some(Settled { first, last, below, above });
+        }
+        let s = self.settled.as_ref().unwrap();
+        self.overlay.pixels.copy_from_slice(&s.below.pixels);
         let mut animating = false;
-        for w in &mut self.widgets[n..] {
+        for w in &mut self.widgets[s.first..s.last] {
             animating |= w.draw(&mut self.overlay, &mut self.scratch, &ctx);
+        }
+        if let Some(above) = &s.above {
+            self.overlay.composite_alpha(above, 1.0, 0);
         }
         animating
     }
@@ -486,6 +555,7 @@ pub fn run_render_thread(
     let mut back: Frame565 = blank_frame();
     let mut last_ver = u64::MAX;
     let mut last_clock = u32::MAX;
+    let mut last_line = None;
     let mut last_frame = Instant::now() - Duration::from_secs(1);
     let mut animating = false;
     let mut reload_at: Option<Instant> = None;
@@ -522,7 +592,10 @@ pub fn run_render_thread(
         if settings.silent {
             wake = now + Duration::from_secs(1);
         }
-        let timeout = wake.saturating_duration_since(now);
+        // No Windows a espera do `select!` arredonda para múltiplos de ~15,6 ms (24 fps
+        // viravam 20). Ela termina antes, e o `sleep` de alta resolução completa.
+        let coarse = Duration::from_millis(if cfg!(windows) { 16 } else { 0 });
+        let timeout = wake.saturating_duration_since(now).saturating_sub(coarse);
 
         select! {
             recv(cmds) -> msg => match msg {
@@ -571,7 +644,7 @@ pub fn run_render_thread(
                 while fs_rx.try_recv().is_ok() {}
                 reload_at = Some(Instant::now() + Duration::from_millis(300));
             },
-            default(timeout) => {}
+            default(timeout) => std::thread::sleep(wake.saturating_duration_since(Instant::now())),
         }
 
         let now = Instant::now();
@@ -635,6 +708,9 @@ pub fn run_render_thread(
         bg_dirty |= theme.bg.advance(now);
         let ver = hub.version();
         if ver != last_ver {
+            hub.want_apps(theme.uses_apps() || triggers.uses_apps());
+        }
+        if ver != last_ver {
             last_ver = ver;
             dirty = true;
             // Modo música: entra ao tocar, volta após `return_after` pausado.
@@ -690,6 +766,14 @@ pub fn run_render_thread(
                 }
             }
         }
+        if theme.uses_lyrics {
+            // A linha muda no tempo da música, não no ritmo da telemetria.
+            let line = hub.get().lyric_index();
+            if line != last_line {
+                last_line = line;
+                dirty = true;
+            }
+        }
         if theme.uses_time {
             let t = Local::now();
             let key = if theme.uses_seconds { t.num_seconds_from_midnight() } else { t.num_seconds_from_midnight() / 60 };
@@ -708,13 +792,15 @@ pub fn run_render_thread(
             let dt = now.duration_since(last_overlay).as_secs_f32().min(0.5);
             last_overlay = now;
             let snap = hub.get();
-            animating = theme.update_overlay(&snap, dt);
+            animating = theme.refresh_overlay(&snap, dt, dirty);
         }
         theme.compose(&mut canvas);
         bg_dirty = false;
         canvas.to_rgb565_be_oriented(&mut back, settings.orientation);
         frames.publish(&mut back);
-        last_frame = now;
+        // Mantém a cadência: um atraso pequeno não empurra os quadros seguintes.
+        let due = last_frame + interval;
+        last_frame = if now >= due && now < due + interval / 2 { due } else { now };
         dirty = false;
         stat_frames += 1;
         if stat_since.elapsed() >= Duration::from_secs(10) {
@@ -787,12 +873,17 @@ pub fn preview(theme_dir: &Path, fonts_dir: &Path, out: &Path, hub: Arc<Telemetr
     let per_overlay = t.elapsed() / n;
     let t = Instant::now();
     for _ in 0..n {
+        theme.refresh_overlay(&snap, 0.04, false);
+    }
+    let per_anim = t.elapsed() / n;
+    let t = Instant::now();
+    for _ in 0..n {
         theme.compose(&mut canvas);
         canvas.to_rgb565_be(&mut frame);
     }
     let per = t.elapsed() / n;
     println!(
-        "widgets: {per_overlay:?} (só quando dados mudam, {} widgets) | fundo+composição+RGB565: {per:?} por quadro",
+        "widgets: {per_overlay:?} (quando dados mudam, {} widgets), {per_anim:?} (só animando) | fundo+composição+RGB565: {per:?} por quadro",
         theme.widgets.len()
     );
 
@@ -811,6 +902,90 @@ pub fn preview(theme_dir: &Path, fonts_dir: &Path, out: &Path, hub: Arc<Telemetr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Redesenhar só o que se move tem de dar a mesma imagem que redesenhar tudo.
+    #[test]
+    fn partial_redraw_matches_full_redraw() {
+        let src = r##"
+[background]
+type = "solid"
+color = "#102030"
+[[widgets.rect]]
+x = 5
+y = 5
+width = 200
+height = 90
+radius = 8
+color_hex = "#FFFFFF40"
+[[widgets.bar]]
+metric = "cpu_usage"
+x = 20
+y = 30
+width = 150
+height = 20
+radius = 6
+color_hex = "#22D3EE"
+track_color = "#FFFFFF20"
+glow = "#FF00FF80"
+z = 1
+[[widgets.shape]]
+kind = "star"
+x = 60
+y = 20
+width = 60
+height = 60
+fill = "#FFCC00A0"
+animation = "spin"
+z = 2
+[[widgets.bar]]
+metric = "40 + 20*sin(t*3)"
+x = 20
+y = 60
+width = 150
+height = 10
+color_hex = "#00FF00"
+smooth = false
+z = 3
+[[widgets.bar]]
+metric = "ram_pct"
+x = 40
+y = 40
+width = 100
+height = 16
+color_hex = "#FF4FD8C0"
+track_color = "#00000060"
+glow = "#000000B0"
+z = 4
+"##;
+        let f: ThemeFile = toml::from_str(src).unwrap();
+        let dir = std::env::temp_dir();
+        let snap = Snapshot { cpu_usage: Some(70.0), ram_used: Some(5.0), ram_total: Some(10.0), ..Default::default() };
+        let mut a = Theme::from_file(&f, &dir, &dir, 0).unwrap();
+        let mut b = Theme::from_file(&f, &dir, &dir, 0).unwrap();
+        for t in [&mut a, &mut b] {
+            for _ in 0..80 {
+                t.update_overlay(&snap, 0.5);
+            }
+        }
+        let (mut ca, mut cb) = (Canvas::new(), Canvas::new());
+        let mut first = None;
+        for step in 0..4u64 {
+            // Mesmo instante de animação nos dois.
+            let start = Instant::now() - Duration::from_millis(1000 + step * 170);
+            (a.start, b.start) = (start, start);
+            assert!(a.refresh_overlay(&snap, 0.04, false), "a estrela segue girando");
+            b.update_overlay(&snap, 0.04);
+            a.compose(&mut ca);
+            b.compose(&mut cb);
+            let far = |x: u32, y: u32| [0, 8, 16].iter().any(|s| ((x >> s) & 0xFF).abs_diff((y >> s) & 0xFF) > 6);
+            let bad = ca.pixels.iter().zip(&cb.pixels).filter(|(x, y)| far(**x, **y)).count();
+            // Tolera a borda da estrela: os relógios diferem em microssegundos.
+            assert!(bad < 40, "{bad} pixels diferentes no passo {step}");
+            assert_ne!(first.replace(ca.pixels.clone()), Some(ca.pixels.clone()), "a imagem muda a cada passo");
+        }
+        let s = a.settled.as_ref().unwrap();
+        assert_eq!((s.first, s.last, s.above.is_some()), (2, 4, true));
+    }
 
     #[test]
     fn toml_roundtrip_with_behaviors() {

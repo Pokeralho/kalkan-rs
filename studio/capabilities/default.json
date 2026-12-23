@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissões da janela principal do Kalkan Studio",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default"]
+  "permissions": ["core:default", "core:window:allow-destroy", "dialog:default"]
 }

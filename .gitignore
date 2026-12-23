@@ -4,6 +4,8 @@ studio/gen/
 
 # Arquivos locais do usuário
 /config.toml
+/config.toml.*
+/status.json
 *.log
 theme.toml.bak
 

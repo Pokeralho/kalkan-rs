@@ -25,6 +25,11 @@ impl MemoryCollector {
         }
     }
 
+    pub fn set_mount(&mut self, mount: String) {
+        self.mount = mount;
+        self.tick = 0;
+    }
+
     pub fn update(&mut self, s: &mut Snapshot, pdh: Option<&PdhQuery>) {
         const MB: f64 = 1024.0 * 1024.0;
         const GB: f64 = MB * 1024.0;

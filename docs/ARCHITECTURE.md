@@ -10,7 +10,9 @@ kalkan-rs/
 │   ├── driver/
 │   │   ├── mod.rs          trait Panel, thread do driver (keep-alive, reconexão, descarte de repetidos), CPU por thread
 │   │   ├── lcd_comm.rs     Windows: LcdComm.dll via libloading
-│   │   └── serial_linux.rs Linux: protocolo nativo em /dev/ttyACM* (termios), sem DLL
+│   │   ├── serial.rs       protocolo nativo, comum aos dois sistemas (sem DLL)
+│   │   ├── port_windows.rs porta COM (Win32) e busca por VID/PID no registro
+│   │   └── port_linux.rs   /dev/ttyACM* (termios)
 │   ├── telemetry/          coleta a 1 Hz
 │   │   ├── cpu.rs          sysinfo (uso por núcleo) + PDH (clock real) + temperatura
 │   │   ├── gpu.rs          D3DKMT/DXGI (padrão) · NVML (opcional) · PDH
@@ -96,7 +98,7 @@ No Linux, a GPU vem do NVML (NVIDIA) ou do sysfs do amdgpu (`gpu_busy_percent`, 
 
 | Área | Windows | Linux |
 |---|---|---|
-| Display | `LcdComm.dll` | protocolo nativo em `/dev/ttyACM*`, porta achada pelo VID/PID em `/sys/class/tty` |
+| Display | protocolo nativo na porta COM; `LcdComm.dll` de reserva | protocolo nativo em `/dev/ttyACM*`, porta achada pelo VID/PID em `/sys/class/tty` |
 | Permissão | — | regra udev `70-kalkan-rs.rules` (`TAG+="uaccess"`, precisa vir antes da `73-seat-late.rules`) |
 | CPU | sysinfo + PDH + LHM | sysinfo + hwmon (`k10temp`, `zenpower`, `coretemp`) + RAPL |
 | Música | WinRT GlobalSystemMediaTransportControls | MPRIS (D-Bus da sessão) |

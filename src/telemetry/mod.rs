@@ -21,7 +21,7 @@ pub mod pdh;
 pub mod weather;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -265,6 +265,10 @@ impl Snapshot {
 pub struct TelemetryHub {
     snap: Mutex<Arc<Snapshot>>,
     version: AtomicU64,
+    /// Opções novas, aplicadas pela thread de telemetria no próximo ciclo.
+    pending: Mutex<Option<Options>>,
+    /// Alguém usa a lista de programas (gatilho de programa ou `{foreground_app}`)?
+    wants_apps: AtomicBool,
 }
 
 impl TelemetryHub {
@@ -274,6 +278,14 @@ impl TelemetryHub {
     pub fn version(&self) -> u64 {
         self.version.load(Ordering::Acquire)
     }
+    /// Troca as opções da coleta sem reiniciar o serviço.
+    pub fn set_options(&self, o: Options) {
+        *self.pending.lock().unwrap() = Some(o);
+    }
+    /// Liga/desliga a varredura de processos, que só roda quando é usada.
+    pub fn want_apps(&self, on: bool) {
+        self.wants_apps.store(on, Ordering::Relaxed);
+    }
     fn set(&self, s: Snapshot) {
         *self.snap.lock().unwrap() = Arc::new(s);
         self.version.fetch_add(1, Ordering::Release);
@@ -281,7 +293,7 @@ impl TelemetryHub {
 }
 
 /// Opções da coleta.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Options {
     pub disk_mount: String,
     pub gpu_backend: String,
@@ -302,15 +314,14 @@ impl Options {
 }
 
 pub fn spawn(hub: Arc<TelemetryHub>, opts: Options) -> std::thread::JoinHandle<()> {
-    let weather = opts.weather_at.map(|(lat, lon)| weather::spawn(lat, lon));
     std::thread::Builder::new()
         .name("telemetry".into())
-        .spawn(move || run(hub, opts.disk_mount, opts.gpu_backend, weather, opts.lyrics))
+        .spawn(move || run(hub, opts))
         .expect("thread de telemetria")
 }
 
 #[cfg(windows)]
-fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather: Option<weather::WeatherCell>, lyrics: bool) {
+fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
     // COM (MTA) para WMI e WinRT nesta thread.
     let com = wmi::COMLibrary::new().ok();
     let (mut stat_since, mut stat_cpu) = (Instant::now(), crate::driver::thread_cpu_time());
@@ -318,10 +329,11 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
 
     let mut hw = hwmon::HwMonitor::new(com);
     let mut cpu = cpu::CpuCollector::new(pdh.as_ref(), com);
-    let mut gpu = gpu::GpuCollector::new(pdh.as_ref(), &gpu_backend);
-    let mut mem = memory::MemoryCollector::new(pdh.as_ref(), disk_mount);
+    let mut gpu = gpu::GpuCollector::new(pdh.as_ref(), &opts.gpu_backend);
+    let mut mem = memory::MemoryCollector::new(pdh.as_ref(), opts.disk_mount.clone());
     let mut net = network::NetworkCollector::new();
-    let mut media = media::MediaCollector::new(lyrics);
+    let mut media = media::MediaCollector::new(opts.lyrics);
+    let mut weather = weather::Service::new(opts.weather_at);
     let mut proc_tick = 0u32;
 
     let mut snap = Snapshot::default();
@@ -335,6 +347,22 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
 
     loop {
         next += period;
+        if let Some(new) = hub.pending.lock().unwrap().take().filter(|n| *n != opts) {
+            log::info!("opções da telemetria atualizadas");
+            if new.gpu_backend != opts.gpu_backend {
+                gpu = gpu::GpuCollector::new(pdh.as_ref(), &new.gpu_backend);
+            }
+            if new.disk_mount != opts.disk_mount {
+                mem.set_mount(new.disk_mount.clone());
+            }
+            if new.lyrics != opts.lyrics {
+                media.set_lyrics(new.lyrics);
+            }
+            if new.weather_at != opts.weather_at {
+                weather = weather::Service::new(new.weather_at);
+            }
+            opts = new;
+        }
         if let Some(p) = &pdh {
             p.collect();
         }
@@ -345,18 +373,17 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
         net.update(&mut snap);
         media.update(&mut snap);
         // Lista de processos (gatilhos): barata, mas não precisa ser a cada segundo.
-        if proc_tick % 2 == 0 {
+        if hub.wants_apps.load(Ordering::Relaxed) && proc_tick % 2 == 0 {
             let (names, fg) = crate::triggers::scan_processes();
             snap.processes = Arc::new(names);
             snap.foreground_app = fg;
+        } else if !hub.wants_apps.load(Ordering::Relaxed) && !snap.processes.is_empty() {
+            // Uma lista velha ativaria gatilhos de programas já fechados.
+            snap.processes = Arc::default();
+            snap.foreground_app.clear();
         }
         proc_tick = proc_tick.wrapping_add(1);
-        if let Some(w) = weather.as_ref().and_then(|c| c.lock().unwrap().clone()) {
-            snap.weather_temp = Some(w.temp);
-            snap.weather_humidity = Some(w.humidity);
-            snap.weather_wind = Some(w.wind);
-            snap.weather_desc = weather::describe(w.code).to_string();
-        }
+        weather.update(&mut snap);
         snap.push_history();
         hub.set(snap.clone());
         if stat_since.elapsed() >= Duration::from_secs(10) {
@@ -378,13 +405,14 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
 }
 
 #[cfg(target_os = "linux")]
-fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather: Option<weather::WeatherCell>, lyrics: bool) {
+fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
     let (mut stat_since, mut stat_cpu) = (Instant::now(), crate::driver::thread_cpu_time());
     let mut cpu = linux::CpuCollector::new();
-    let mut gpu = linux::GpuCollector::new(&gpu_backend);
-    let mut mem = linux::MemoryCollector::new(disk_mount);
+    let mut gpu = linux::GpuCollector::new(&opts.gpu_backend);
+    let mut mem = linux::MemoryCollector::new(opts.disk_mount.clone());
     let mut net = network::NetworkCollector::new();
-    let mut media = media::MediaCollector::new(lyrics);
+    let mut media = media::MediaCollector::new(opts.lyrics);
+    let mut weather = weather::Service::new(opts.weather_at);
     let mut proc_tick = 0u32;
 
     let mut snap = Snapshot::default();
@@ -392,23 +420,38 @@ fn run(hub: Arc<TelemetryHub>, disk_mount: String, gpu_backend: String, weather:
     let mut next = Instant::now();
     loop {
         next += period;
+        if let Some(new) = hub.pending.lock().unwrap().take().filter(|n| *n != opts) {
+            log::info!("opções da telemetria atualizadas");
+            if new.gpu_backend != opts.gpu_backend {
+                gpu = linux::GpuCollector::new(&new.gpu_backend);
+            }
+            if new.disk_mount != opts.disk_mount {
+                mem.set_mount(new.disk_mount.clone());
+            }
+            if new.lyrics != opts.lyrics {
+                media.set_lyrics(new.lyrics);
+            }
+            if new.weather_at != opts.weather_at {
+                weather = weather::Service::new(new.weather_at);
+            }
+            opts = new;
+        }
         cpu.update(&mut snap);
         gpu.update(&mut snap);
         mem.update(&mut snap);
         net.update(&mut snap);
         media.update(&mut snap);
-        if proc_tick % 2 == 0 {
+        if hub.wants_apps.load(Ordering::Relaxed) && proc_tick % 2 == 0 {
             let (names, fg) = crate::triggers::scan_processes();
             snap.processes = Arc::new(names);
             snap.foreground_app = fg;
+        } else if !hub.wants_apps.load(Ordering::Relaxed) && !snap.processes.is_empty() {
+            // Uma lista velha ativaria gatilhos de programas já fechados.
+            snap.processes = Arc::default();
+            snap.foreground_app.clear();
         }
         proc_tick = proc_tick.wrapping_add(1);
-        if let Some(w) = weather.as_ref().and_then(|c| c.lock().unwrap().clone()) {
-            snap.weather_temp = Some(w.temp);
-            snap.weather_humidity = Some(w.humidity);
-            snap.weather_wind = Some(w.wind);
-            snap.weather_desc = weather::describe(w.code).to_string();
-        }
+        weather.update(&mut snap);
         snap.push_history();
         hub.set(snap.clone());
         if stat_since.elapsed() >= Duration::from_secs(10) {
