@@ -58,8 +58,8 @@ pub fn import(file: &Path, dir: &Path) -> anyhow::Result<ThemeFile> {
     for i in 0..zip.len() {
         let entry = zip.by_index(i)?;
         // Só o nome do arquivo interessa: descarta qualquer pasta do pacote.
-        let Some(name) = entry.name().rsplit(['/', '\\']).next().map(str::to_string) else { continue };
-        if entry.is_dir() || name.contains(':') || !(name == "theme.toml" || is_media(&name)) {
+        let Some(name) = entry.name()?.rsplit(['/', '\\']).next().map(str::to_string) else { continue };
+        if entry.is_dir() || entry.is_symlink() || name.contains(':') || !(name == "theme.toml" || is_media(&name)) {
             continue;
         }
         let mut data = Vec::new();
@@ -95,6 +95,17 @@ mod tests {
         z.finish().unwrap();
     }
 
+    /// Temas exportados pela 0.7.0 (biblioteca zip 2.6.1) continuam abrindo.
+    #[test]
+    fn opens_packages_from_0_7_0() {
+        let d = tmp("v070");
+        let z = d.join("t.kalkan");
+        std::fs::write(&z, include_bytes!("testdata/tema-0.7.0.kalkan")).unwrap();
+        assert_eq!(import(&z, &d).unwrap().meta.name, "Tema da 0.7.0");
+        assert_eq!(std::fs::read(d.join("bg.png")).unwrap(), [7u8; 4096]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn roundtrip_and_hostile_packages() {
         let (a, b, c) = (tmp("a"), tmp("b"), tmp("c"));
@@ -111,6 +122,15 @@ mod tests {
         import(&z, &b).unwrap();
         assert!(b.join("fora.png").is_file() && !b.join("mau.exe").exists());
         assert!(!b.parent().unwrap().parent().unwrap().join("fora.png").exists());
+
+        // Atalhos (links simbólicos) também.
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&z).unwrap());
+        let opt = zip::write::SimpleFileOptions::default();
+        w.start_file("theme.toml", opt).unwrap();
+        w.add_symlink("atalho.png", "../../segredo.png", opt).unwrap();
+        w.finish().unwrap();
+        import(&z, &b).unwrap();
+        assert!(std::fs::symlink_metadata(b.join("atalho.png")).is_err());
 
         pack(&z, &[("theme.toml", "[background]\ntype = \"static\"\npath = '\\\\servidor\\x.png'\n")]);
         assert!(import(&z, &b).is_err(), "caminho de rede é recusado");

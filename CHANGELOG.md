@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não lançado]
+
+### Segurança
+- Bibliotecas `zip` (importação de temas `.kalkan`) e `cookie` atualizadas para versões sem falhas conhecidas.
+- A importação de temas ignora links simbólicos dentro do pacote.
+
 ## [0.7.0] — 2026-12-23
 
 ### Adicionado
