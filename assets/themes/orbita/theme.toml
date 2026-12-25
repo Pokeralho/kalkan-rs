@@ -1,0 +1,133 @@
+# Órbita — anel do processador com a placa de vídeo em órbita
+# Troque `accent` na paleta para recolorir o tema inteiro.
+
+[meta]
+name = "Órbita"
+author = "Dark Hub"
+description = "anel do processador com a placa de vídeo em órbita"
+fps = 24
+font = "segoeui.ttf"
+
+[palette]
+accent = "#8FE6F2"
+bg = "#000000"
+surface = "#13191B"
+text = "#EEF5F6"
+muted = "#8FA0A5"
+warm = "#FFC46B"
+hot = "#FF6B5E"
+
+[background]
+type = "solid"
+color = "$bg"
+
+# Processador
+[[widgets.radial_gauge]]
+metric = "cpu_usage"
+center_x = 122
+center_y = 120
+radius = 101
+start_angle = 0
+end_angle = 360
+stroke_width = 11
+color_gradient = ["$accent"]
+track_color = "#FFFFFF20"
+rounded_caps = true
+z = 1
+
+[[widgets.text]]
+text = "CPU"
+font = "seguisb.ttf"
+size = 17
+x = 122
+y = 48
+color_hex = "$muted"
+align = "center"
+z = 2
+
+[[widgets.text]]
+text = "{cpu_temp:.0}°"
+font = "segoeuisl.ttf"
+size = 88
+x = 128
+y = 116
+color_hex = "$text"
+color_rules = [{ when = "cpu_temp >= 85", color = "$hot" }, { when = "cpu_temp >= 75", color = "$warm" }]
+align = "center"
+valign = "middle"
+z = 3
+
+[[widgets.text]]
+text = "{cpu_usage:.0}%"
+font = "seguisb.ttf"
+size = 22
+x = 122
+y = 163
+color_hex = "$text"
+align = "center"
+z = 4
+
+# Placa de vídeo
+[[widgets.shape]]
+kind = "ellipse"
+x = 211
+y = 131
+width = 106
+height = 106
+fill = "$bg"
+z = 5
+
+[[widgets.radial_gauge]]
+metric = "gpu_usage"
+center_x = 264
+center_y = 184
+radius = 43
+start_angle = 0
+end_angle = 360
+stroke_width = 7
+color_gradient = ["$accent"]
+track_color = "#FFFFFF20"
+rounded_caps = true
+z = 6
+
+[[widgets.text]]
+text = "GPU"
+font = "seguisb.ttf"
+size = 13
+x = 264
+y = 157
+color_hex = "$muted"
+align = "center"
+z = 7
+
+[[widgets.text]]
+text = "{gpu_temp:.0}°"
+font = "segoeuisl.ttf"
+size = 34
+x = 267
+y = 190
+color_hex = "$text"
+color_rules = [{ when = "gpu_temp >= 85", color = "$hot" }, { when = "gpu_temp >= 75", color = "$warm" }]
+align = "center"
+valign = "middle"
+z = 8
+
+[[widgets.text]]
+text = "{time:%H:%M}"
+font = "seguisb.ttf"
+size = 26
+x = 308
+y = 8
+color_hex = "$text"
+align = "right"
+z = 9
+
+[[widgets.text]]
+text = "{date:%d/%m}"
+font = "seguisb.ttf"
+size = 14
+x = 308
+y = 40
+color_hex = "$muted"
+align = "right"
+z = 10

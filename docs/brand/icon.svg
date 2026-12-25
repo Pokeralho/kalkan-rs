@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 24 24">
+<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="7.8" cy="16.2" r="12"><stop offset="0" stop-color="#8fe6f2" stop-opacity=".2"/><stop offset="1" stop-color="#8fe6f2" stop-opacity="0"/></radialGradient></defs>
+<rect x=".25" y=".25" width="23.5" height="23.5" rx="5.6" fill="#090b0c"/><rect x=".25" y=".25" width="23.5" height="23.5" rx="5.6" fill="url(#g)"/>
+<rect x=".375" y=".375" width="23.25" height="23.25" rx="5.5" fill="none" stroke="#8fe6f2" stroke-opacity=".16" stroke-width=".25"/>
+<g transform="translate(3.6 3.6) scale(.7)"><mask id="m"><rect width="24" height="24" fill="#fff"/><path d="M6.3 8.62C7.94 11.74 10.2 14.47 10.2 17.4A3.9 3.9 0 0 1 2.4 17.4C2.4 14.47 4.66 11.74 6.3 8.62Z" fill="#000" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></mask>
+<path d="M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM3.35 12.95a7.7 7.7 0 1 0 15.4 0a7.7 7.7 0 1 0 -15.4 0Z" fill="#8fe6f2" fill-rule="evenodd" mask="url(#m)"/><path d="M6.3 8.62C7.94 11.74 10.2 14.47 10.2 17.4A3.9 3.9 0 0 1 2.4 17.4C2.4 14.47 4.66 11.74 6.3 8.62Z" fill="#8fe6f2"/></g></svg>

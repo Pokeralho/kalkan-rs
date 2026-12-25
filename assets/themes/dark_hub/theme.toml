@@ -1,241 +1,233 @@
-# ╔══════════════════════════════════════════════════════════════════╗
-# ║  DARK HUB — identidade visual Dark Hub                             ║
-# ╚══════════════════════════════════════════════════════════════════╝
-# Vitrine da customização: paleta ($ice), grade de núcleos, regras de cor,
-# expressões, brilho e animações. Troque a paleta para recolorir tudo.
+# Dark Hub — temperaturas grandes, uso, memória e rede
+# Troque `accent` na paleta para recolorir o tema inteiro.
 
 [meta]
 name = "Dark Hub"
 author = "Dark Hub"
+description = "temperaturas grandes, uso, memória e rede"
 fps = 24
-font = "bahnschrift.ttf"
+font = "segoeui.ttf"
 
 [palette]
-ice = "#38E1F0"
-deep = "#07090D"
-panel = "#0E141CCC"
-muted = "#6B7A8C"
-hot = "#FF3B5C"
-warm = "#FFC14D"
+accent = "#8FE6F2"
+bg = "#000000"
+surface = "#13191B"
+text = "#EEF5F6"
+muted = "#8FA0A5"
+warm = "#FFC46B"
+hot = "#FF6B5E"
 
 [background]
 type = "solid"
-color = "$deep"
+color = "$bg"
 
-# ── Cabeçalho: logo (floco) + nome + relógio ──
+# Marca: anel e gota
 [[widgets.shape]]
-kind = "line"
-x = 8
-y = 6
-width = 22
-height = 22
-points = [[0.5, 0.5], [0.5, 0.05]]
-paths = [[[0.37, 0.11], [0.5, 0.24], [0.63, 0.11]]]
-repeat = 6
-stroke = "$ice"
-stroke_width = 2
-glow = "#38E1F066"
-glow_radius = 3
+kind = "polygon"
+x = 12
+y = 9
+width = 24
+height = 24
+points = [[0.1052, 0.529], [0.1045, 0.4838], [0.1089, 0.4388], [0.1184, 0.3946], [0.1329, 0.3518], [0.1522, 0.311], [0.176, 0.2725], [0.2041, 0.2371], [0.236, 0.2051], [0.2713, 0.1769], [0.3096, 0.1529], [0.3504, 0.1335], [0.3932, 0.1188], [0.4373, 0.1092], [0.4823, 0.1046], [0.5275, 0.1051], [0.5723, 0.1108], [0.6162, 0.1216], [0.6586, 0.1373], [0.6989, 0.1578], [0.7366, 0.1827], [0.7712, 0.2117], [0.8023, 0.2445], [0.8295, 0.2806], [0.8523, 0.3196], [0.8706, 0.361], [0.884, 0.4041], [0.8925, 0.4485], [0.8958, 0.4936], [0.8939, 0.5388], [0.8869, 0.5834], [0.8749, 0.627], [0.858, 0.6689], [0.8364, 0.7086], [0.8104, 0.7456], [0.7804, 0.7794], [0.7468, 0.8095], [0.7099, 0.8356], [0.6702, 0.8574], [0.6284, 0.8744], [0.5849, 0.8866], [0.5403, 0.8938], [0.4951, 0.8958], [0.45, 0.8927], [0.4056, 0.8844], [0.4122, 0.8787], [0.4184, 0.8724], [0.4243, 0.8659], [0.4297, 0.8589], [0.4657, 0.8604], [0.5017, 0.8578], [0.5371, 0.8511], [0.5716, 0.8405], [0.6047, 0.8261], [0.636, 0.8081], [0.665, 0.7867], [0.6914, 0.7622], [0.715, 0.7349], [0.7353, 0.7051], [0.7521, 0.6732], [0.7653, 0.6396], [0.7746, 0.6047], [0.7799, 0.5691], [0.7812, 0.533], [0.7784, 0.497], [0.7716, 0.4616], [0.7609, 0.4272], [0.7464, 0.3942], [0.7283, 0.363], [0.7067, 0.334], [0.6821, 0.3077], [0.6547, 0.2843], [0.6248, 0.2641], [0.5928, 0.2473], [0.5592, 0.2343], [0.5243, 0.2252], [0.4886, 0.22], [0.4526, 0.2188], [0.4166, 0.2218], [0.3812, 0.2287], [0.3468, 0.2395], [0.3138, 0.2542], [0.2827, 0.2724], [0.2539, 0.2941], [0.2276, 0.3188], [0.2043, 0.3463], [0.1842, 0.3763], [0.1677, 0.4083], [0.1548, 0.442], [0.142, 0.4635], [0.1294, 0.4852], [0.1171, 0.5069]]
+fill = "$accent"
 z = 1
 
-[[widgets.text]]
-text = "DARK HUB"
-size = 14
-x = 36
+[[widgets.shape]]
+kind = "polygon"
+x = 12
 y = 9
-color_hex = "#FFFFFF"
-letter_spacing = 3
+width = 24
+height = 24
+points = [[0.2625, 0.3592], [0.2891, 0.4072], [0.3167, 0.454], [0.3439, 0.4999], [0.3694, 0.5451], [0.3916, 0.5899], [0.4092, 0.6346], [0.4208, 0.6796], [0.425, 0.725], [0.4209, 0.7612], [0.4089, 0.7955], [0.3895, 0.8263], [0.3638, 0.852], [0.333, 0.8714], [0.2987, 0.8834], [0.2625, 0.8875], [0.2263, 0.8834], [0.192, 0.8714], [0.1612, 0.852], [0.1355, 0.8263], [0.1161, 0.7955], [0.1041, 0.7612], [0.1, 0.725], [0.1042, 0.6796], [0.1158, 0.6346], [0.1334, 0.5899], [0.1556, 0.5451], [0.1811, 0.4999], [0.2083, 0.454], [0.2359, 0.4072]]
+fill = "$accent"
 z = 2
 
 [[widgets.text]]
-text = "{time:%H:%M:%S}"
+text = "Dark Hub"
+font = "seguisb.ttf"
 size = 15
-x = 312
+x = 42
+y = 11
+color_hex = "$text"
+z = 3
+
+[[widgets.text]]
+text = "{time:%H:%M}"
+font = "seguisb.ttf"
+size = 19
+x = 308
 y = 8
+color_hex = "$text"
 align = "right"
-color_hex = "$ice"
-z = 2
+z = 4
 
-# ── Cartões CPU / GPU ──
-[[widgets.rect]]
-x = 8
-y = 36
-width = 148
-height = 92
-radius = 10
-color_hex = "$panel"
-z = 0
-
-[[widgets.rect]]
-x = 164
-y = 36
-width = 148
-height = 92
-radius = 10
-color_hex = "$panel"
-z = 0
-
+# CPU
 [[widgets.text]]
 text = "CPU"
-size = 11
-x = 20
-y = 44
+font = "seguisb.ttf"
+size = 15
+x = 15
+y = 46
 color_hex = "$muted"
-letter_spacing = 2
-z = 2
+z = 5
+
+[[widgets.text]]
+text = "{cpu_usage:.0}%"
+font = "seguisb.ttf"
+size = 15
+x = 150
+y = 46
+color_hex = "$text"
+align = "right"
+z = 6
 
 [[widgets.text]]
 text = "{cpu_temp:.0}°"
-size = 38
-x = 18
-y = 56
-color_hex = "#FFFFFF"
-z = 2
-color_rules = [
-  { when = "cpu_temp >= 85", color = "$hot" },
-  { when = "cpu_temp >= 70", color = "$warm" },
-]
+font = "segoeuisl.ttf"
+size = 72
+x = 11
+y = 54
+color_hex = "$text"
+color_rules = [{ when = "cpu_temp >= 85", color = "$hot" }, { when = "cpu_temp >= 75", color = "$warm" }]
+z = 7
 
-[[widgets.text]]
-text = "{cpu_usage:.0}%  ·  {cpu_clock_ghz:.1} GHz"
-size = 11
-x = 20
-y = 104
-color_hex = "$muted"
-z = 2
-
-[[widgets.radial_gauge]]
+[[widgets.bar]]
 metric = "cpu_usage"
-center_x = 124
-center_y = 82
-radius = 22
-stroke_width = 5
-start_angle = 0
-end_angle = 360
-rounded_caps = true
-color_gradient = ["$ice", "#7B61FF"]
-track_color = "#FFFFFF10"
-z = 2
-glow = "#38E1F055"
-glow_radius = 4
+x = 14
+y = 146
+width = 136
+height = 6
+radius = 3
+color_hex = "$accent"
+track_color = "#FFFFFF20"
+z = 8
 
+# GPU
 [[widgets.text]]
 text = "GPU"
-size = 11
-x = 176
-y = 44
+font = "seguisb.ttf"
+size = 15
+x = 171
+y = 46
 color_hex = "$muted"
-letter_spacing = 2
-z = 2
+z = 9
+
+[[widgets.text]]
+text = "{gpu_usage:.0}%"
+font = "seguisb.ttf"
+size = 15
+x = 306
+y = 46
+color_hex = "$text"
+align = "right"
+z = 10
 
 [[widgets.text]]
 text = "{gpu_temp:.0}°"
-size = 38
-x = 174
-y = 56
-color_hex = "#FFFFFF"
-z = 2
-color_rules = [
-  { when = "gpu_temp >= 83", color = "$hot" },
-  { when = "gpu_temp >= 70", color = "$warm" },
-]
-
-[[widgets.text]]
-text = "{gpu_usage:.0}%  ·  {gpu_vram_used_gb:.1}/{gpu_vram_total_gb:.0}G"
-size = 11
-x = 176
-y = 104
-color_hex = "$muted"
-z = 2
-
-[[widgets.radial_gauge]]
-metric = "gpu_usage"
-center_x = 280
-center_y = 82
-radius = 22
-stroke_width = 5
-start_angle = 0
-end_angle = 360
-rounded_caps = true
-color_gradient = ["$ice", "#7B61FF"]
-track_color = "#FFFFFF10"
-z = 2
-glow = "#38E1F055"
-glow_radius = 4
-
-# ── Núcleos ──
-[[widgets.cores]]
-x = 8
-y = 138
-width = 304
-height = 40
-columns = 0
-gap = 2
-radius = 2
-color_gradient = ["$ice", "#7B61FF", "$hot"]
-track_color = "#FFFFFF0C"
-z = 1
-
-# ── Rodapé: RAM + rede / música ──
-[[widgets.text]]
-text = "RAM {ram_used_gb:.1}/{ram_total_gb:.0} GB"
-size = 11
-x = 8
-y = 188
-color_hex = "$muted"
-z = 2
+font = "segoeuisl.ttf"
+size = 72
+x = 167
+y = 54
+color_hex = "$text"
+color_rules = [{ when = "gpu_temp >= 85", color = "$hot" }, { when = "gpu_temp >= 75", color = "$warm" }]
+z = 11
 
 [[widgets.bar]]
-metric = "ram_pct"
-x = 8
-y = 204
-width = 140
-height = 5
-radius = 2.5
-color_gradient = ["$ice", "#7B61FF", "$hot"]
-track_color = "#FFFFFF10"
-z = 2
+metric = "gpu_usage"
+x = 170
+y = 146
+width = 136
+height = 6
+radius = 3
+color_hex = "$accent"
+track_color = "#FFFFFF20"
+z = 12
+
+# Rodapé
+[[widgets.rect]]
+x = 14
+y = 166
+width = 292
+height = 1
+color_hex = "#FFFFFF20"
+z = 13
 
 [[widgets.text]]
-text = "↓ {net_down}   ↑ {net_up}"
-size = 11
-x = 312
-y = 188
-align = "right"
+text = "RAM"
+font = "seguisb.ttf"
+size = 13
+x = 15
+y = 173
 color_hex = "$muted"
-z = 2
+z = 14
 
-[[widgets.sparkline]]
-metric = "net_down_kb"
-x = 164
-y = 200
-width = 148
-height = 16
-seconds = 40
-min = 0
-color_hex = "$ice"
-fill_opacity = 0.2
-stroke_width = 1.2
-z = 1
-
-# Música: só aparece tocando; rola se o título for longo.
 [[widgets.text]]
-text = "♪ {media_title} — {media_artist}"
-size = 12
-x = 8
-y = 222
-max_width = 304
-color_hex = "#FFFFFF"
-z = 2
+text = "{ram_pct:.0}%"
+font = "seguisb.ttf"
+size = 18
+x = 15
+y = 188
+color_hex = "$text"
+z = 15
+
+[[widgets.text]]
+text = "Download"
+font = "seguisb.ttf"
+size = 13
+x = 110
+y = 173
+color_hex = "$muted"
+z = 16
+
+[[widgets.text]]
+text = "{net_down}"
+font = "seguisb.ttf"
+size = 18
+x = 110
+y = 188
+color_hex = "$text"
+z = 17
+
+[[widgets.text]]
+text = "Upload"
+font = "seguisb.ttf"
+size = 13
+x = 306
+y = 173
+color_hex = "$muted"
+align = "right"
+z = 18
+
+[[widgets.text]]
+text = "{net_up}"
+font = "seguisb.ttf"
+size = 18
+x = 306
+y = 188
+color_hex = "$text"
+align = "right"
+z = 19
+
+# Música tocando; sem música, a data
+[[widgets.text]]
+text = "{media_title} · {media_artist}"
+font = "seguisb.ttf"
+size = 14
+x = 15
+y = 215
+color_hex = "$accent"
+max_width = 290
 visible_if = "media_playing == 1"
 animation = "marquee"
-animation_speed = 0.8
+animation_speed = 0.7
+z = 20
 
 [[widgets.text]]
-text = "{date:%d/%m/%Y}  ·  sem mídia tocando"
-size = 11
-x = 8
-y = 223
-color_hex = "#3E4A58"
-z = 2
+text = "{weekday}, {date:%d/%m/%Y}"
+font = "seguisb.ttf"
+size = 14
+x = 15
+y = 215
+color_hex = "$muted"
 visible_if = "media_playing == 0"
+z = 21

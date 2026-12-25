@@ -281,6 +281,16 @@ enum Seg {
     Time(String),
 }
 
+/// `%A %a %B %b` em português; o chrono só conhece os nomes em inglês.
+fn nomes_pt(f: &str, now: &(impl chrono::Datelike + ?Sized)) -> String {
+    const DIAS: [&str; 7] = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+    const MESES: [&str; 12] =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    let (dia, mes) = (DIAS[now.weekday().num_days_from_sunday() as usize], MESES[now.month0() as usize]);
+    let curto = |s: &str| s.chars().take(3).collect::<String>();
+    f.replace("%A", dia).replace("%a", &curto(dia)).replace("%B", mes).replace("%b", &curto(mes))
+}
+
 /// Texto com placeholders: `{cpu_temp}`, `{cpu_temp:.1}`, `{cpu_temp*1.8+32:.0}`,
 /// `{time:%H:%M:%S}`, `{media_title}`.
 #[derive(Debug, Clone)]
@@ -371,7 +381,7 @@ impl Template {
                 Seg::Lit(l) => out.push_str(l),
                 Seg::Text(k) => out.push_str(&env.snap.text(k).unwrap_or_else(|| "--".into())),
                 Seg::Time(f) => {
-                    let _ = write!(out, "{}", env.now.format(f));
+                    let _ = write!(out, "{}", env.now.format(&nomes_pt(f, &env.now)));
                 }
                 Seg::Num { expr, width, prec } => match env.eval(expr) {
                     Some(v) => {
@@ -792,7 +802,8 @@ impl Smoothed {
         };
         let k = 1.0 - (-dt * 12.0).exp();
         let mut next = cur + (target - cur) * k;
-        let animating = (target - next).abs() > 0.002;
+        // 0,4% é menos de 1 px na maioria das barras.
+        let animating = (target - next).abs() > 0.004;
         if !animating {
             next = target;
         }
@@ -1845,4 +1856,16 @@ fn load_image(theme_dir: &Path, d: &ImageDef) -> anyhow::Result<ImageWidget> {
     }
     let (w, h) = img.dimensions();
     Ok(ImageWidget { def: d.clone(), w: w as usize, h: h as usize, px: img.pixels().map(|p| p.0).collect() })
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::Datelike;
+
+    #[test]
+    fn dia_e_mes_em_portugues() {
+        let d = chrono::NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+        assert_eq!(super::nomes_pt("%A, %d de %B", &d), "Sexta-feira, %d de dezembro");
+        assert_eq!(super::nomes_pt("%a %b", &d.with_day(26).unwrap()), "Sáb dez");
+    }
 }

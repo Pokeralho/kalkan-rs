@@ -94,6 +94,16 @@ pub enum DriverCmd {
     Shutdown,
 }
 
+/// Um pouco acima do normal: o display continua fluido com o PC em 100% de uso
+/// (jogos), sem gastar mais CPU. No Linux exigiria root, então não faz nada.
+pub fn raise_thread_priority() {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+    }
+}
+
 /// Tempo de CPU (kernel + usuário) consumido pela thread atual.
 pub fn thread_cpu_time() -> Duration {
     let (k, u) = thread_cpu_split();

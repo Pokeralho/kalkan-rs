@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Kalkan-RS
-Comment=Painel do display do Kalkan Aura LCD 240
+Comment=Painel do display do Kalkan Aura LCD
 Exec=@BIN@/kalkan-rs
 Icon=@SHARE@/kalkan-rs.png
 Categories=System;Monitor;

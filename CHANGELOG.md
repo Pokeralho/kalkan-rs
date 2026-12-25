@@ -2,6 +2,32 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.8.0] — 2026-12-25
+
+### Adicionado
+- **Instalador para Windows** (`setup.exe`), sem administrador, com **Iniciar com o Windows** já marcado. O zip continua disponível.
+- **Temas novos:** Órbita, Nível e Gráficos.
+- **Studio em três telas:** Temas, Editar e Ajustes. A primeira mostra o que está no display, com brilho e apagar a tela à mão.
+- **Selecionar vários itens** (Shift+clique, Ctrl+A ou arrastando) para mover, duplicar, centralizar e remover juntos. Os conjuntos prontos entram como uma peça só.
+- **Menu do botão direito** e botões no rodapé para centralizar, trazer para a frente, enviar para trás, duplicar e remover.
+- **Dados com nome dentro do texto:** "Temp. do processador" no lugar de `{cpu_temp:.0}`. O código continua nas opções avançadas.
+- **Fontes pelo nome** ("Segoe UI Bold"), em lista.
+- Ícone novo no programa, na bandeja e no Studio. O `kalkan-rs.exe` não tinha ícone.
+
+### Alterado
+- **Dark Hub, Minimal, Now Playing e a tela de abertura redesenhados** na identidade nova, com números maiores. Os conjuntos prontos do Studio seguem as mesmas cores.
+- Cyberpunk e Neon Shapes saíram do pacote. Quem já os tem continua com eles.
+- **Uso do processador duas vezes por segundo**, e prioridade um pouco maior para o display não atrasar com o PC em 100%. O consumo continua em cerca de 1% de um núcleo.
+- Um botão só, **Salvar**, quando o tema já está no display.
+- O nome do tema é editado na barra superior.
+- Seções secundárias ficam recolhidas, e os rótulos abreviados foram escritos por extenso.
+
+### Corrigido
+- **Temperatura:** leituras perdidas, valores impossíveis e picos isolados do sensor não aparecem mais na tela.
+- O dia da semana aparecia em inglês.
+- Now Playing sem duração ou sem letra mostrava "--" e um espaço vazio; agora mostra o relógio.
+- Mudar um ajuste do display marcava o tema como não salvo e entrava no desfazer.
+
 ## [0.7.1] — 2026-12-23
 
 ### Segurança

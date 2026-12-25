@@ -6,100 +6,105 @@
   <title>Kalkan Studio</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-view="themes">
   <!-- ───────────── Barra superior ───────────── -->
   <header class="topbar">
-    <div class="brand">
-      <span class="logo"></span>
-      <span class="brand-name">Kalkan <b>Studio</b></span>
-    </div>
+    <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><mask id="m"><rect width="24" height="24" fill="#fff"/><path d="M6.3 8.62C7.94 11.74 10.2 14.47 10.2 17.4A3.9 3.9 0 0 1 2.4 17.4C2.4 14.47 4.66 11.74 6.3 8.62Z" fill="#000" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/></mask><path d="M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0ZM3.35 12.95a7.7 7.7 0 1 0 15.4 0a7.7 7.7 0 1 0 -15.4 0Z" fill="currentColor" fill-rule="evenodd" mask="url(#m)"/><path d="M6.3 8.62C7.94 11.74 10.2 14.47 10.2 17.4A3.9 3.9 0 0 1 2.4 17.4C2.4 14.47 4.66 11.74 6.3 8.62Z" fill="currentColor"/></svg><span class="brand-name">Kalkan <b>Studio</b></span></div>
 
-    <button class="btn" id="btnGallery" title="Ver, trocar, importar e excluir temas">Temas</button>
-    <div class="theme-picker">
-      <select id="themeSelect" title="Tema em edição"></select>
-      <button class="icon-btn" id="btnNewTheme" title="Novo tema">＋</button>
-      <button class="icon-btn" id="btnDupTheme" title="Duplicar tema">⧉</button>
-      <span id="dirtyDot" class="dirty-dot" title="Alterações não salvas"></span>
-    </div>
+    <nav class="views" id="views" aria-label="Telas">
+      <button data-view="themes">Temas</button>
+      <button data-view="editor">Editar</button>
+      <button data-view="settings">Ajustes</button>
+    </nav>
 
-    <div class="tools">
-      <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
-      <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
-      <span class="sep"></span>
-      <button class="toggle" id="btnSnap" title="Alinhar sozinho às bordas e às outras camadas" aria-pressed="true">Encaixe</button>
-      <button class="toggle" id="btnGrid" title="Mostrar grade" aria-pressed="false">Grade</button>
-      <span class="sep"></span>
-      <button class="icon-btn" id="btnZoomOut" title="Diminuir zoom">−</button>
-      <span id="zoomLabel" class="zoom-label">300%</span>
-      <button class="icon-btn" id="btnZoomIn" title="Aumentar zoom">+</button>
+    <div class="doc-bar editor-only">
+      <input id="docName" aria-label="Nome do tema" title="Clique para mudar o nome do tema" spellcheck="false" />
+      <button class="icon-btn" id="btnUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg></button>
+      <button class="icon-btn" id="btnRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12h2" transform="translate(0 -3)"/></svg></button>
     </div>
 
     <div class="actions">
-      <span id="daemonPill" class="pill" title="Serviço kalkan-rs">
-        <i></i><span>Serviço</span>
+      <button id="daemonPill" class="pill"><i></i><span>Display</span></button>
+      <span class="editor-only">
+        <button class="btn" id="btnSave" title="Salvar (Ctrl+S)">Salvar</button>
+        <button class="btn primary" id="btnActivate" title="Salva e mostra este tema no water cooler">Usar no display</button>
       </span>
-      <button class="btn ghost" id="btnActivate" title="Salva e mostra este tema no water cooler">Usar no display</button>
-      <button class="btn primary" id="btnSave" title="Salvar (Ctrl+S)">Salvar</button>
     </div>
   </header>
 
-  <main class="layout">
-    <!-- ───────────── Painel esquerdo ───────────── -->
+  <div class="banner hidden" id="banner" role="status"><span></span><button class="btn small"></button></div>
+
+  <!-- ───────────── Temas ───────────── -->
+  <main class="view page" id="view-themes">
+    <section class="hero">
+      <div class="device"><canvas id="heroScreen" width="320" height="240"></canvas></div>
+      <div class="hero-info">
+        <p class="hero-status" id="heroStatus"></p>
+        <h1 id="heroName"></h1>
+        <div id="heroCtl"></div>
+        <button class="btn primary" id="heroEdit">Personalizar este tema</button>
+      </div>
+    </section>
+    <header class="page-head">
+      <div><h2>Seus temas</h2><p id="themesSub">Clique em Usar para trocar o que aparece no water cooler.</p></div>
+      <button class="btn" id="btnImport">Importar tema…</button>
+      <button class="btn" id="btnNewTheme">Criar tema</button>
+    </header>
+    <div class="cards" id="cards"></div>
+  </main>
+
+  <!-- ───────────── Editar ───────────── -->
+  <main class="view layout" id="view-editor">
     <aside class="panel left">
-      <section class="block">
-        <h3>Adicionar</h3>
-        <div class="palette" id="palette"></div>
-      </section>
-      <section class="block">
-        <h3>Modelos prontos</h3>
-        <div class="presets" id="presets"></div>
-      </section>
-      <section class="block grow">
-        <h3>Camadas <small id="layerCount"></small></h3>
+      <div class="left-head"><button class="btn" id="btnAdd" aria-expanded="false">Adicionar item</button></div>
+      <div class="scroll hidden" id="catalog"></div>
+      <div class="scroll" id="layersPane">
+        <h3>Itens do tema <small id="layerCount"></small></h3>
         <ul class="layers" id="layers"></ul>
-      </section>
+      </div>
     </aside>
 
-    <!-- ───────────── Palco ───────────── -->
     <section class="stage-wrap" id="stageWrap">
-      <div class="banner hidden" id="banner" role="status"><span></span><button class="btn small"></button></div>
       <div class="stage" id="stage">
         <div class="device" id="device">
           <canvas id="screen" width="320" height="240"></canvas>
           <svg id="overlay" viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
       </div>
-      <footer class="statusbar">
-        <span id="stCursor">x — · y —</span>
-        <span id="stSel">Nada selecionado</span>
+      <footer class="stagebar">
+        <div class="sel-actions hidden" id="selActions"></div>
+        <span id="stSel"></span>
         <span class="grow"></span>
-        <span id="stHint">Clique em um item para editar · arraste para mover · solte aqui uma foto, GIF ou vídeo</span>
-        <span id="stFps">— fps</span>
+        <button class="toggle" id="btnSnap" title="Alinhar sozinho às bordas e aos outros itens" aria-pressed="true">Alinhar sozinho</button>
+        <button class="toggle" id="btnGrid" title="Mostrar grade" aria-pressed="false">Grade</button>
+        <button class="icon-btn" id="btnZoomOut" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+        <button class="zoom-label" id="zoomLabel" title="Ajustar à janela">300%</button>
+        <button class="icon-btn" id="btnZoomIn" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
       </footer>
-      <div id="toast" class="toast"></div>
     </section>
 
-    <!-- ───────────── Painel direito ───────────── -->
     <aside class="panel right">
       <nav class="tabs" id="tabs">
-        <button data-tab="props" class="active">Propriedades</button>
-        <button data-tab="bg">Fundo</button>
-        <button data-tab="device">Display</button>
-        <button data-tab="data">Dados</button>
+        <button data-tab="props" class="active">Item</button>
+        <button data-tab="bg">Fundo e cores</button>
       </nav>
       <div class="tab-body" id="tab-props"></div>
       <div class="tab-body hidden" id="tab-bg"></div>
-      <div class="tab-body hidden" id="tab-device"></div>
-      <div class="tab-body hidden" id="tab-data"></div>
     </aside>
+  </main>
+
+  <!-- ───────────── Ajustes ───────────── -->
+  <main class="view settings" id="view-settings">
+    <nav id="setNav" aria-label="Categorias"></nav>
+    <div class="set-body"><div id="setBody"></div></div>
   </main>
 
   <dialog id="dlg">
     <form method="dialog" class="dlg-form">
       <h3 id="dlgTitle"></h3>
-      <input id="dlgInput" autocomplete="off" />
+      <input id="dlgInput" autocomplete="off" aria-labelledby="dlgTitle" />
       <div class="dlg-actions">
-        <button value="cancel" class="btn ghost">Cancelar</button>
+        <button type="button" class="btn ghost" id="dlgCancel">Cancelar</button>
         <button value="ok" class="btn primary" id="dlgOk">OK</button>
       </div>
     </form>
@@ -113,19 +118,9 @@
     </div>
   </dialog>
 
-  <dialog id="gallery" class="gallery">
-    <header>
-      <div><h2 id="galTitle">Temas</h2><p id="galSub"></p></div>
-      <button class="btn ghost" id="galImport">Importar tema…</button>
-      <button class="btn ghost" id="galNew">Criar do zero</button>
-      <button class="icon-btn" id="galClose" title="Fechar (Esc)">✕</button>
-    </header>
-    <div class="cards" id="galCards" tabindex="-1" autofocus></div>
-  </dialog>
-
-  <datalist id="fontList"></datalist>
+  <div id="menu" class="menu hidden" role="menu"></div>
+  <div id="toast" class="toast" role="status"></div>
   <datalist id="metricList"></datalist>
-  <datalist id="appList"></datalist>
   <script src="app.js"></script>
 </body>
 </html>

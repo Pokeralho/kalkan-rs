@@ -248,6 +248,14 @@ impl Snapshot {
         self.history.get(key)
     }
 
+    /// Atualiza a ponta do gráfico entre duas amostras.
+    fn touch_history(&mut self, key: &'static str) {
+        let v = self.metric(key).unwrap_or(0.0) as f32;
+        if let Some(last) = self.history.get_mut(key).and_then(|h| h.back_mut()) {
+            *last = v;
+        }
+    }
+
     fn push_history(&mut self) {
         for &k in HISTORY_KEYS {
             let v = self.metric(k).unwrap_or(0.0) as f32;
@@ -257,6 +265,36 @@ impl Snapshot {
             }
             h.push_back(v);
         }
+    }
+}
+
+/// Tira da tela as falhas do sensor de temperatura: leitura perdida, valor
+/// impossível e pico isolado (um salto grande só vale se a leitura seguinte confirmar).
+#[derive(Default)]
+struct TempFilter {
+    good: Option<(f64, Instant)>,
+    jump: Option<f64>,
+}
+
+impl TempFilter {
+    const HOLD: Duration = Duration::from_secs(10);
+    const MAX_STEP: f64 = 20.0;
+
+    fn apply(&mut self, raw: Option<f64>) -> Option<f64> {
+        let last = self.good.filter(|(_, at)| at.elapsed() < Self::HOLD).map(|(v, _)| v);
+        let Some(v) = raw.filter(|v| (5.0..=115.0).contains(v)) else {
+            self.jump = None;
+            return last;
+        };
+        if let Some(l) = last.filter(|l| (v - l).abs() > Self::MAX_STEP) {
+            if self.jump.is_none_or(|j| (v - j).abs() > Self::MAX_STEP / 2.0) {
+                self.jump = Some(v);
+                return Some(l);
+            }
+        }
+        self.jump = None;
+        self.good = Some((v, Instant::now()));
+        Some(v)
     }
 }
 
@@ -316,7 +354,10 @@ impl Options {
 pub fn spawn(hub: Arc<TelemetryHub>, opts: Options) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("telemetry".into())
-        .spawn(move || run(hub, opts))
+        .spawn(move || {
+            crate::driver::raise_thread_priority();
+            run(hub, opts)
+        })
         .expect("thread de telemetria")
 }
 
@@ -336,6 +377,7 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
     let mut weather = weather::Service::new(opts.weather_at);
     let mut proc_tick = 0u32;
 
+    let (mut cpu_temp, mut gpu_temp) = (TempFilter::default(), TempFilter::default());
     let mut snap = Snapshot::default();
     let period = Duration::from_secs(1);
     let mut next = Instant::now();
@@ -369,6 +411,8 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
         let sensors = hw.poll();
         cpu.update(&mut snap, pdh.as_ref(), &sensors);
         gpu.update(&mut snap, pdh.as_ref(), &sensors);
+        snap.cpu_temp = cpu_temp.apply(snap.cpu_temp);
+        snap.gpu_temp = gpu_temp.apply(snap.gpu_temp);
         mem.update(&mut snap, pdh.as_ref());
         net.update(&mut snap);
         media.update(&mut snap);
@@ -395,6 +439,12 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
             (stat_since, stat_cpu) = (Instant::now(), c);
         }
 
+        // Meio ciclo: só o uso da CPU, que é barato, para medidores e gráficos reagirem antes.
+        std::thread::sleep((next - period / 2).saturating_duration_since(Instant::now()));
+        cpu.update_usage(&mut snap);
+        snap.touch_history("cpu_usage");
+        hub.set(snap.clone());
+
         let now = Instant::now();
         if next > now {
             std::thread::sleep(next - now);
@@ -415,6 +465,7 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
     let mut weather = weather::Service::new(opts.weather_at);
     let mut proc_tick = 0u32;
 
+    let (mut cpu_temp, mut gpu_temp) = (TempFilter::default(), TempFilter::default());
     let mut snap = Snapshot::default();
     let period = Duration::from_secs(1);
     let mut next = Instant::now();
@@ -438,6 +489,8 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
         }
         cpu.update(&mut snap);
         gpu.update(&mut snap);
+        snap.cpu_temp = cpu_temp.apply(snap.cpu_temp);
+        snap.gpu_temp = gpu_temp.apply(snap.gpu_temp);
         mem.update(&mut snap);
         net.update(&mut snap);
         media.update(&mut snap);
@@ -462,11 +515,43 @@ fn run(hub: Arc<TelemetryHub>, mut opts: Options) {
             );
             (stat_since, stat_cpu) = (Instant::now(), c);
         }
+        // Meio ciclo: só o uso da CPU, que é barato, para medidores e gráficos reagirem antes.
+        std::thread::sleep((next - period / 2).saturating_duration_since(Instant::now()));
+        cpu.update_usage(&mut snap);
+        snap.touch_history("cpu_usage");
+        hub.set(snap.clone());
+
         let now = Instant::now();
         if next > now {
             std::thread::sleep(next - now);
         } else {
             next = now;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn temperatura_ignora_falhas_do_sensor() {
+        let mut f = TempFilter::default();
+        assert_eq!(f.apply(None), None);
+        assert_eq!(f.apply(Some(60.0)), Some(60.0));
+        // Leitura perdida, zero e valor impossível: mantém a última boa.
+        for bad in [None, Some(0.0), Some(-273.0), Some(255.0), Some(f64::NAN)] {
+            assert_eq!(f.apply(bad), Some(60.0));
+        }
+        // Pico isolado some; subida normal passa na hora.
+        assert_eq!(f.apply(Some(99.0)), Some(60.0));
+        assert_eq!(f.apply(Some(62.0)), Some(62.0));
+        assert_eq!(f.apply(Some(75.0)), Some(75.0));
+        // Salto de verdade: vale na segunda leitura.
+        assert_eq!(f.apply(Some(40.0)), Some(75.0));
+        assert_eq!(f.apply(Some(41.0)), Some(41.0));
+        // Sensor sumiu de vez: não mostra valor velho para sempre.
+        f.good = Some((41.0, Instant::now() - TempFilter::HOLD));
+        assert_eq!(f.apply(None), None);
     }
 }

@@ -348,7 +348,10 @@ fn main() {
         let rot = cfg.rotation_index();
         std::thread::Builder::new()
             .name("driver".into())
-            .spawn(move || driver::run_driver_thread(kind, dll, frames, drv_rx, status, bright, rot))
+            .spawn(move || {
+                driver::raise_thread_priority();
+                driver::run_driver_thread(kind, dll, frames, drv_rx, status, bright, rot)
+            })
             .expect("thread do driver")
     };
 
@@ -367,7 +370,10 @@ fn main() {
         let (hub, frames) = (hub.clone(), frames.clone());
         std::thread::Builder::new()
             .name("render".into())
-            .spawn(move || engine::run_render_thread(settings, hub, frames, ren_rx))
+            .spawn(move || {
+                driver::raise_thread_priority();
+                engine::run_render_thread(settings, hub, frames, ren_rx)
+            })
             .expect("thread de renderização")
     };
 

@@ -1,11 +1,15 @@
 <p align="center">
-  <img src="./docs/img/splash.gif" width="400" alt="Dark Hub boot screen on the cooler display" />
+  <img src="./docs/brand/icon.svg" width="88" alt="Kalkan-RS" />
 </p>
 
 <h1 align="center">Kalkan-RS</h1>
 
 <p align="center">
-  Lightweight panel and driver, written in Rust, for the display of the <b>Kalkan Aura LCD 240</b> water cooler.<br/>
+  <img src="./docs/img/splash.gif" width="400" alt="Dark Hub boot screen on the cooler display" />
+</p>
+
+<p align="center">
+  Lightweight panel and driver, written in Rust, for the display of <b>Kalkan Aura LCD</b> water coolers (240 and 360).<br/>
   Replaces the official software (WPF, 400 MB+ of RAM) with a ~22 MB native service and a canvas-style theme editor.
 </p>
 
@@ -39,22 +43,28 @@
 
 ## Hardware
 
-Built for the **Kalkan Aura LCD 240** water cooler, whose pump block carries a 320×240 display
+Built for the **Kalkan Aura LCD** water coolers (240 and 360), whose pump block carries a 320×240 display
 (USB `VID 0x1B80` / `PID 0xB550`, exposed as a serial port: a COM port on Windows, `/dev/ttyACM*` on Linux). The same display and protocol are used
 by GAMDIAS ZEUS CAST software, so other coolers that ship with the same `LcdComm.dll` should work too, but only the
-Kalkan Aura LCD 240 has been tested.
+240 mm model has been tested so far.
 
 ## Install
 
 ### Windows
 
-1. Download `Kalkan-RS-x.y.z-win-x64.zip` from the [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest)
-   and extract it anywhere (for example `C:\Tools\Kalkan-RS`).
+1. Download `Kalkan-RS-x.y.z-setup.exe` from the [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest).
 2. **Close the official Kalkan software** if you have it: two programs cannot use the display at once. It does not need
    to be installed, because Kalkan-RS has its own display driver.
-3. Run `kalkan-rs.exe`. An icon appears in the system tray; the display shows the boot screen and then the active theme.
+3. Run the installer. **Start with Windows** is ticked by default; untick it if you prefer. It installs for your user only,
+   without administrator rights.
+4. An icon appears in the system tray; the display shows the boot screen and then the active theme.
 
-To start with Windows, tick **Iniciar com o Windows** in the tray menu (or in Studio, Display tab), or run
+The installer has no paid code-signing certificate, so Windows may show a SmartScreen warning: choose **More info**, then
+**Run anyway**. Updates keep your themes and settings.
+
+**Without installing:** download `Kalkan-RS-x.y.z-win-x64.zip`, extract it anywhere and run `kalkan-rs.exe`.
+
+To change later whether it starts with Windows, tick **Iniciar com o Windows** in the tray menu (or in Studio, Ajustes → Geral), or run
 `kalkan-rs --autostart on`. It adds an entry for your user only (`HKCU\...\Run`, no administrator rights) that
 always points to the executable you are running: if you move the folder, the path is fixed the next time you open it.
 If the official Kalkan software also starts with Windows, disable it there, since both cannot use the display at once.
@@ -143,7 +153,7 @@ Differences from Windows:
   back off so the display does not flicker.
 - **Hotkey**: a global shortcut such as `F23` or `Ctrl+Alt+1` that selects a theme, or the next/previous one.
 - Program and condition triggers win over music mode, the highest priority wins, and the display goes back on its
-  own when they end. Set them up in Studio (Display tab) or in `config.toml`.
+  own when they end. Set them up in Studio (Ajustes → Troca automática) or in `config.toml`.
 
 ### Telemetry
 - **CPU**: total and per-core usage, effective clock, temperature, power.
@@ -164,11 +174,11 @@ Differences from Windows:
 
 A theme is a folder in `assets/themes/` with a `theme.toml`. Saving the file updates the display immediately.
 
-| Now Playing | Dark Hub | Cyberpunk |
+| Dark Hub | Órbita | Nível |
 |:-:|:-:|:-:|
-| ![](./docs/img/now_playing.gif) | ![](./docs/img/theme_dark_hub.png) | ![](./docs/img/cyberpunk.gif) |
-| **Minimal Clean** | **Neon Shapes** | **Boot screen** |
-| ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/theme_neon_shapes.png) | ![](./docs/img/theme_splash.png) |
+| ![](./docs/img/theme_dark_hub.png) | ![](./docs/img/theme_orbita.png) | ![](./docs/img/theme_nivel.png) |
+| **Gráficos** | **Minimal** | **Now Playing** |
+| ![](./docs/img/theme_graficos.png) | ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/now_playing.gif) |
 
 <sub>Now Playing images were generated with `KALKAN_DEMO_MEDIA=1` (fictional track, cover and lyrics).</sub>
 
@@ -198,13 +208,13 @@ Full reference (in Portuguese): [docs/THEMES.md](./docs/THEMES.md).
 A visual editor (Tauri 2) opened from the tray. The canvas is drawn by the same engine that feeds the display,
 with live telemetry, so what you see is exactly what the cooler shows.
 
-- **Theme gallery** with live thumbnails: use, edit, export, import (`.kalkan`) and delete themes.
-- Plain language by default; formulas and technical settings are behind "show advanced options".
-- Drop a photo, GIF or video on the window, or recolor a whole theme with one slider.
-- Move and resize on the canvas with magnetic guides, edit shape points, reorder, hide and lock layers, undo/redo.
-- Inspector with color picker (alpha), gradient editor, placeholder chips and system font search.
-- Ready-made blocks: full music player, clock, CPU/GPU cards, network graph, liquid gauge.
-- Display settings: brightness, rest hours, orientation, triggers, boot screen, music mode, lyrics, weather by city.
+Three screens (the interface is in Portuguese):
+
+- **Temas** (themes): what is on the display now, brightness and screen off, and every theme as a thumbnail to use, edit, duplicate, export (`.kalkan`) or delete.
+- **Editar** (editor): move, resize and multi-select items on the canvas with magnetic guides, a right-click menu and undo/redo. Ready-made blocks (music player, clock, CPU/GPU cards, network, liquid gauge) are inserted as one piece.
+- **Ajustes** (settings): brightness, rest hours, orientation, automatic theme switching, music mode, lyrics, weather by city, start with Windows and live sensors.
+
+Data in text shows up as named tags ("CPU temp") instead of codes, and fonts are listed by name. Formulas and technical settings are behind "show advanced options". Drop a photo, GIF or video on the editor, or recolor a whole theme with one slider.
 
 <p align="center">
   <img src="./docs/img/studio_gallery.png" width="94%" alt="Theme gallery in Kalkan Studio" />
@@ -231,7 +241,7 @@ Guide (in Portuguese): [docs/STUDIO.md](./docs/STUDIO.md).
 | `driver` | `"auto"` | `auto` (native, vendor DLL as fallback), `native` or `dll` |
 | `night_mode`, `night_from`, `night_to`, `night_brightness` | `false`, `"23:00"`, `"07:00"`, `10` | Rest hours (`0` = screen off) |
 | `max_fps` | `24` | 1–30. Animated backgrounds cost CPU in proportion to FPS |
-| `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientation (180° matches the Kalkan Aura LCD 240 mounting) |
+| `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientation (180° matches the Kalkan Aura LCD mounting) |
 | `music_mode` / `music_theme` | `true` / `"now_playing"` | Switch to the music theme while something plays |
 | `lyrics` | `true` | Fetch synced lyrics from LRCLIB (sends title, artist, album and duration) |
 | `splash` / `splash_ms` | `true` / `2600` | Boot screen and its duration |
@@ -242,7 +252,7 @@ Guide (in Portuguese): [docs/STUDIO.md](./docs/STUDIO.md).
 kind = "process"
 process = "GTA5.exe"
 foreground_only = true
-theme = "cyberpunk"
+theme = "orbita"
 priority = 5
 
 [[triggers]]                 # hot GPU: alert theme (on after 3 s, back after 10 s)
