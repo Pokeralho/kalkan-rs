@@ -10,31 +10,37 @@ Há duas formas de abrir:
 
 O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só precisa ficar aberto enquanto você edita. O serviço do display continua leve.
 
-## Layout
+## As três telas
+
+| Tela | Função |
+|---|---|
+| **Temas** | O que está no display agora, brilho e apagar a tela, e os seus temas em miniatura. Cada tema tem **Usar** e **Editar**; o botão de três pontos (ou o botão direito) duplica, exporta (`.kalkan`) e exclui (a pasta vai para `assets/themes/.lixeira`) |
+| **Editar** | O editor do tema: itens à esquerda, a tela no centro e os ajustes do item à direita |
+| **Ajustes** | Tela, troca automática, música, clima, geral (iniciar com o Windows, tela de abertura, disco) e sensores |
+
+<p align="center"><img src="img/studio_gallery.png" width="900" alt="Tela Temas"></p>
+
+**Mostrar opções avançadas**, no fim de cada painel, revela fórmulas, códigos dos dados, paleta, cores por condição e ajustes técnicos. A escolha fica gravada.
+
+## Editar um tema
 
 | Área | Função |
 |---|---|
-| **Temas** | Galeria com miniaturas: usar no display, editar, exportar/importar (`.kalkan`) e excluir (a pasta vai para `assets/themes/.lixeira`) |
-| **Barra superior** | Escolha de tema, novo/duplicar, desfazer/refazer, encaixe, grade, zoom, status do display, **Usar no display** e **Salvar** |
-| **Adicionar** | Texto, medidor, barra, gráfico, retângulo, elipse, polígono, estrela, forma livre, linha, imagem, painel, **capa**, **letra**, núcleos, floco e mandala |
-| **Modelos prontos** | Grupos de camadas pré-montados: **player completo**, relógio, cards de CPU/GPU, rede, música, medidor líquido |
-| **Camadas** | Lista da frente para o fundo: arraste para reordenar; os botões à direita ocultam e travam a camada |
-| **Canvas** | Selecionar, mover, redimensionar e editar pontos |
-| **Propriedades** | Campos do tipo da camada mais a seção **Comportamento**, comum a todas |
-| **Fundo** | Tipo de fundo (incluindo **capa** desfocada), importação de mídia, desfoque, escurecimento, **troca das cores do tema inteiro**, nome do tema, fonte padrão e **paleta** (avançado) |
-| **Display** | Brilho, rotação, virar a imagem, apagar a tela, **horário de descanso**, **iniciar com o Windows**, **gatilhos** (programa, condição, atalho), **modo música** e letras, tela de inicialização, disco, clima por cidade; FPS, GPU e driver nas opções avançadas |
-| **Dados** | Telemetria ao vivo; clique em um nome para copiar o placeholder |
-
-**Mostrar opções avançadas**, no fim de cada painel, revela fórmulas, paleta, cores por condição e ajustes técnicos. A escolha fica gravada.
-
-## Edição no canvas
+| **Barra superior** | Nome do tema (clique para renomear), desfazer/refazer, situação do display e **Salvar**. Se o tema não é o que está no display, aparece também **Usar no display** |
+| **Adicionar item** | Conjuntos prontos (player completo, relógio, processador, placa de vídeo, rede, música, gota) e itens avulsos: texto, medidor, barra, gráfico, núcleos, capa, letra, imagem, painel e formas |
+| **Itens do tema** | Lista da frente para o fundo: arraste para reordenar; os botões à direita travam e escondem o item |
+| **Item** | Conteúdo e aparência do item selecionado; **Posição** e **Animação e efeitos** abrem com um clique |
+| **Fundo e cores** | Tipo de fundo (cor, foto, GIF, vídeo ou a capa do álbum), escurecer, desfoque e **troca das cores do tema inteiro** |
+| **Rodapé** | Centralizar, trazer para a frente, enviar para trás, duplicar e remover; **Alinhar sozinho**, **Grade** e zoom |
 
 - **Arrastar um arquivo para a janela:** foto ou GIF vira imagem ou fundo; vídeo vira fundo; fonte fica disponível no tema.
-
-- **Selecionar:** clique na camada; a camada sob o cursor recebe um contorno tracejado.
-- **Mover:** arraste. Com **Encaixe** ligado, a camada se alinha às bordas e ao centro da tela e de outras camadas, mostrando guias magenta. Shift trava o movimento em um eixo.
-- **Redimensionar:** use as 8 alças. Shift mantém a proporção. Em gauges a alça muda o raio; em textos, o tamanho da fonte.
-- **Formas livres e linhas:** os pontos ciano podem ser arrastados. **Duplo clique** em um segmento adiciona um ponto; **Alt+clique** em um ponto remove.
+- **Selecionar:** clique no item. Clicar no fundo abre **Fundo e cores**.
+- **Selecionar vários:** Shift+clique, Ctrl+A ou arraste a partir de uma área vazia. Os itens se movem, duplicam e centralizam juntos. Um conjunto pronto já entra com tudo selecionado.
+- **Mover:** arraste. Com **Alinhar sozinho** ligado, o item gruda nas bordas e no centro da tela e dos outros itens, mostrando guias. Shift trava o movimento em um eixo.
+- **Redimensionar:** use as 8 alças. Shift mantém a proporção. Em medidores a alça muda o raio; em textos, o tamanho da fonte.
+- **Texto:** duplo clique no item leva ao campo de texto.
+- **Formas livres e linhas:** os pontos podem ser arrastados. **Duplo clique** em um segmento adiciona um ponto; **Alt+clique** em um ponto remove.
+- **Botão direito:** mostra as ações do item.
 
 ### Atalhos
 
@@ -42,7 +48,9 @@ O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só prec
 |---|---|
 | Setas / Shift+setas | Move 1 px / 10 px |
 | Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z) | Desfazer / refazer |
-| Ctrl+C / Ctrl+V | Copiar / colar camada |
+| Ctrl+A | Selecionar tudo |
+| Shift+clique | Somar à seleção |
+| Ctrl+C / Ctrl+V | Copiar / colar |
 | Ctrl+D | Duplicar |
 | Delete | Remover |
 | `[` / `]` | Mover para trás / para frente |
@@ -50,52 +58,56 @@ O Studio roda em um processo separado (~45 MB, por causa do WebView2) e só prec
 | Ctrl+roda do mouse | Zoom |
 | Esc | Limpar seleção |
 
-## Inspector
+## Campos
 
 - **Números:** arraste o **rótulo** do campo (por exemplo, "X") para a esquerda ou direita para ajustar o valor; Shift multiplica o passo por 10.
-- **Cores:** amostra, campo hex e controle de opacidade (alfa). Nomes da paleta (`$accent`) também são aceitos.
-- **Degradês:** lista de paradas de cor com pré-visualização; use "+ cor" para adicionar.
+- **Cores:** amostra e controle de opacidade. Nas opções avançadas há o campo hex, que também aceita nomes da paleta (`$accent`).
+- **Degradês:** lista de paradas de cor com pré-visualização; use "Adicionar cor" para incluir outra.
 - **Mostrar:** escolha um dado da lista ou "Fórmula personalizada" para usar uma **expressão** (`ram_used_gb / ram_total_gb * 100`). Detalhes em [THEMES.md](THEMES.md#expressões).
-- **Texto:** clique nos chips para inserir um dado na posição do cursor.
-- **Comportamento:**
+- **Texto:** escreva normalmente e clique em um dado (Hora, Temp. do processador…) para inseri-lo onde está o cursor. O dado aparece como uma etiqueta; nas opções avançadas, como código (`{cpu_temp:.0}`).
+- **Fonte:** lista com o nome das fontes instaladas e das que estão na pasta do tema.
+- **Animação e efeitos:**
   - **Aparece**, com situações prontas ou uma condição escrita à mão;
-  - opacidade da camada;
+  - opacidade do item;
   - animação e velocidade;
-  - brilho e raio do brilho;
+  - brilho e tamanho do brilho;
   - **cores por condição** (avançado; a primeira regra verdadeira vence).
 
-  O botão "Rever animações" faz `t` voltar a 0 para você rever entradas e fades.
+  O botão "Rever animação" faz `t` voltar a 0 para você rever entradas e fades.
 
 ## Salvar e exibir
 
 - **Salvar** (Ctrl+S) grava o `theme.toml` e guarda o anterior como `theme.toml.bak`. Se o tema estiver ativo, o display atualiza na hora (hot-reload).
-- **Usar no display** salva, liga o Kalkan-RS se ele estiver fechado e define o tema como ativo no `config.toml`, e o serviço troca em cerca de 1 s.
-- **Camadas ocultas** não aparecem na pré-visualização, mas **continuam salvas** no arquivo.
+- **Usar no display** (ou **Salvar e usar**) salva, liga o Kalkan-RS se ele estiver fechado e define o tema como ativo no `config.toml`, e o serviço troca em cerca de 1 s.
+- **Itens escondidos** não aparecem na pré-visualização, mas **continuam salvos** no arquivo.
+- Os **Ajustes** valem na hora e não fazem parte do tema: não há o que salvar.
 
-## Gatilhos
+## Troca automática
 
-Na aba **Display**, a seção **Trocar de tema sozinho** cria regras que trocam o tema sozinhas:
+<p align="center"><img src="img/studio_settings.png" width="900" alt="Troca automática em Ajustes"></p>
+
+Em **Ajustes → Troca automática**, crie regras que trocam o tema sozinhas:
 
 | Tipo | Quando vale | Campos |
 |---|---|---|
-| **Programa** | Enquanto o executável estiver aberto, ou só em foco | Nomes separados por vírgula (`GTA5.exe, eldenring.exe`) |
-| **Condição** | Enquanto a expressão for verdadeira | Qualquer expressão (`gpu_temp >= 80`, `hour >= 22`) |
-| **Atalho** | Ao pressionar a combinação | Clique no campo e pressione as teclas (aceita F13–F24, Ctrl/Alt/Shift/Win) |
+| **Quando um programa abrir** | Enquanto o executável estiver aberto, ou só com a janela na frente | Escolha na lista de programas abertos ou escreva os nomes separados por vírgula (`GTA5.exe, eldenring.exe`) |
+| **Quando um valor passar do limite** | Enquanto a condição for verdadeira | Dado, comparação e valor; nas opções avançadas, qualquer expressão (`gpu_temp >= 80`, `hour >= 22`) |
+| **Ao apertar uma tecla** | Ao pressionar a combinação | Clique no campo e pressione as teclas (aceita F13–F24, Ctrl/Alt/Shift/Win) |
 
-- **Prioridade:** quando mais de um gatilho de programa ou de condição vale ao mesmo tempo, vence o de maior prioridade. Esses gatilhos também ficam acima do modo música.
+- **Prioridade:** quando mais de uma regra de programa ou de valor vale ao mesmo tempo, vence a de maior prioridade. Essas regras também ficam acima do modo música.
 - **Tempos:** "Ativar após" e "Voltar após" (opções avançadas) são em segundos e evitam trocas rápidas demais.
 - **Atalhos:** trocam o tema ativo, como escolher na bandeja, e podem apontar para "Próximo tema" ou "Tema anterior".
-- **Escolha manual:** se você escolher um tema pela bandeja ou por atalho enquanto um gatilho vale, a sua escolha é mantida até esse gatilho terminar.
+- **Escolha manual:** se você escolher um tema pela bandeja ou por atalho enquanto uma regra vale, a sua escolha é mantida até ela terminar.
 
 ## Temas de música
 
 <p align="center"><img src="img/studio_now_playing.png" width="900" alt="Editando o Now Playing"></p>
 
-- **Ponto de partida:** use o modelo **Player completo**, ou as ferramentas **Capa** e **Letra**.
-- **Fundo:** em **Fundo → Tipo → Capa**, o fundo passa a ser a capa desfocada.
+- **Ponto de partida:** use o conjunto **Player completo**, ou os itens **Capa** e **Letra**.
+- **Fundo:** em **Fundo e cores → Tipo → Álbum**, o fundo passa a ser a capa desfocada.
 - **Cores que seguem a música:** use `$album_vibrant`, `$album_light`, etc. No editor, essas cores mostram valores de exemplo; no display, seguem a capa tocando.
 - **Sem música tocando:** abra o Studio com `KALKAN_DEMO_MEDIA=1` para ter uma faixa fictícia com capa e letra.
 
-## Tela de inicialização
+## Tela de abertura
 
-Escolha **Tela de inicialização** na lista de temas para editar a tela que aparece ao ligar o serviço (a padrão é a do Dark Hub). Duração e ativação ficam na aba **Display**.
+Em **Ajustes → Geral**, ligue ou desligue a tela que aparece ao iniciar o serviço (a padrão é a do Dark Hub), mude a duração e clique em **Personalizar a tela de abertura** para editá-la.

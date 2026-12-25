@@ -1,11 +1,15 @@
 <p align="center">
-  <img src="./docs/img/splash.gif" width="400" alt="Tela de inicialização Dark Hub no display do cooler" />
+  <img src="./docs/brand/icon.svg" width="88" alt="Kalkan-RS" />
 </p>
 
 <h1 align="center">Kalkan-RS</h1>
 
 <p align="center">
-  Painel e driver leves, escritos em Rust, para o display do water cooler <b>Kalkan Aura LCD 240</b>.<br/>
+  <img src="./docs/img/splash.gif" width="400" alt="Tela de inicialização Dark Hub no display do cooler" />
+</p>
+
+<p align="center">
+  Painel e driver leves, escritos em Rust, para o display dos water coolers <b>Kalkan Aura LCD</b> (240 e 360).<br/>
   Substitui o software oficial (WPF, 400 MB+ de RAM) por um serviço nativo de ~22 MB e um editor de temas no estilo canvas.
 </p>
 
@@ -39,21 +43,26 @@
 
 ## Hardware
 
-Feito para o water cooler **Kalkan Aura LCD 240**, que tem um display de 320×240 no bloco da bomba. O display usa USB `VID 0x1B80` / `PID 0xB550` e aparece como porta serial: porta COM no Windows, `/dev/ttyACM*` no Linux.
+Feito para os water coolers **Kalkan Aura LCD** (240 e 360), que têm um display de 320×240 no bloco da bomba. O display usa USB `VID 0x1B80` / `PID 0xB550` e aparece como porta serial: porta COM no Windows, `/dev/ttyACM*` no Linux.
 
-O mesmo display e o mesmo protocolo aparecem no software GAMDIAS ZEUS CAST. Por isso, outros coolers que vêm com a mesma `LcdComm.dll` devem funcionar, mas apenas o Kalkan Aura LCD 240 foi testado.
+O mesmo display e o mesmo protocolo aparecem no software GAMDIAS ZEUS CAST. Por isso, outros coolers que vêm com a mesma `LcdComm.dll` devem funcionar, mas até agora só o modelo de 240 mm foi testado.
 
 ## Instalação
 
 ### Windows
 
-1. Baixe `Kalkan-RS-x.y.z-win-x64.zip` da [última release](https://github.com/Pokeralho/kalkan-rs/releases/latest) e extraia em qualquer pasta (por exemplo, `C:\Tools\Kalkan-RS`).
+1. Baixe `Kalkan-RS-x.y.z-setup.exe` da [última release](https://github.com/Pokeralho/kalkan-rs/releases/latest).
 2. **Feche o software oficial da Kalkan**, se você o tiver: dois programas não podem usar o display ao mesmo tempo. Ele não precisa estar instalado, porque o Kalkan-RS tem driver próprio.
-3. Execute `kalkan-rs.exe`. Um ícone aparece na bandeja do Windows, e o display mostra a tela de inicialização e depois o tema ativo.
+3. Execute o instalador. **Iniciar com o Windows** já vem marcado; desmarque se não quiser. Ele instala só para o seu usuário, sem pedir administrador.
+4. Um ícone aparece na bandeja do Windows, e o display mostra a tela de inicialização e depois o tema ativo.
 
-Para iniciar junto com o Windows, use qualquer uma destas opções:
+O instalador não tem assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen: clique em **Mais informações** e em **Executar assim mesmo**. Ao atualizar, seus temas e ajustes são mantidos.
+
+**Sem instalar:** baixe `Kalkan-RS-x.y.z-win-x64.zip`, extraia em qualquer pasta e execute `kalkan-rs.exe`.
+
+Para mudar depois se ele inicia junto com o Windows, use qualquer uma destas opções:
 - marque **Iniciar com o Windows** no menu da bandeja;
-- ou no Studio, na aba Display;
+- ou no Studio, em Ajustes → Geral;
 - ou rode `kalkan-rs --autostart on`.
 
 A opção cria uma entrada só para o seu usuário (`HKCU\...\Run`, sem administrador), sempre apontando para o executável em uso. Se você mudar a pasta de lugar, o caminho é corrigido na próxima vez que abrir o programa.
@@ -128,7 +137,7 @@ Diferenças em relação ao Windows:
 - **Programa**: troca o tema enquanto um app está aberto, ou só enquanto ele está em primeiro plano (`GTA5.exe` → seu tema de jogo).
 - **Condição**: troca enquanto uma expressão é verdadeira (`gpu_temp >= 80` → um tema de alerta), com tempos para ligar e para voltar, para o display não piscar.
 - **Atalho**: um atalho global como `F23` ou `Ctrl+Alt+1` que escolhe um tema, ou o próximo/anterior.
-- Gatilhos de programa e de condição vencem o modo música, o de maior prioridade vence, e o display volta sozinho quando eles terminam. Configure no Studio (aba Display) ou no `config.toml`.
+- Gatilhos de programa e de condição vencem o modo música, o de maior prioridade vence, e o display volta sozinho quando eles terminam. Configure no Studio (Ajustes → Troca automática) ou no `config.toml`.
 
 ### Telemetria
 - **CPU**: uso total e por núcleo, clock efetivo, temperatura e consumo.
@@ -148,11 +157,11 @@ Diferenças em relação ao Windows:
 
 Um tema é uma pasta em `assets/themes/` com um `theme.toml`. Ao salvar o arquivo, o display atualiza na hora.
 
-| Now Playing | Dark Hub | Cyberpunk |
+| Dark Hub | Órbita | Nível |
 |:-:|:-:|:-:|
-| ![](./docs/img/now_playing.gif) | ![](./docs/img/theme_dark_hub.png) | ![](./docs/img/cyberpunk.gif) |
-| **Minimal Clean** | **Neon Shapes** | **Tela de inicialização** |
-| ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/theme_neon_shapes.png) | ![](./docs/img/theme_splash.png) |
+| ![](./docs/img/theme_dark_hub.png) | ![](./docs/img/theme_orbita.png) | ![](./docs/img/theme_nivel.png) |
+| **Gráficos** | **Minimal** | **Now Playing** |
+| ![](./docs/img/theme_graficos.png) | ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/now_playing.gif) |
 
 <sub>As imagens do Now Playing foram geradas com `KALKAN_DEMO_MEDIA=1` (faixa, capa e letra fictícias).</sub>
 
@@ -178,13 +187,13 @@ Referência completa: [docs/THEMES.md](./docs/THEMES.md).
 
 O Kalkan Studio é um editor visual (Tauri 2), aberto pela bandeja. O canvas é desenhado pelo mesmo motor que alimenta o display, com telemetria ao vivo: o que você vê é exatamente o que o cooler mostra.
 
-- **Galeria de temas** com miniaturas ao vivo: usar, editar, exportar, importar (`.kalkan`) e excluir.
-- **Linguagem comum** por padrão; fórmulas e ajustes técnicos ficam em "Mostrar opções avançadas".
-- **Personalização rápida**: solte uma foto, GIF ou vídeo na janela, ou troque as cores do tema inteiro com um controle.
-- **Canvas**: mover e redimensionar com guias magnéticas, editar pontos de formas, reordenar, ocultar e travar camadas, desfazer/refazer.
-- **Inspector**: seletor de cor com alfa, editor de degradê, chips de placeholders e busca de fontes do sistema.
-- **Blocos prontos**: player de música completo, relógio, cards de CPU/GPU, gráfico de rede, medidor líquido.
-- **Ajustes do display**: brilho, horário de descanso, orientação, gatilhos, tela de inicialização, modo música, letras e clima por cidade.
+São três telas:
+
+- **Temas**: o que está no display agora, brilho e apagar a tela, e todos os temas em miniatura para usar, editar, duplicar, exportar (`.kalkan`) ou excluir.
+- **Editar**: mover, redimensionar e selecionar vários itens na tela, com guias magnéticas, menu do botão direito e desfazer/refazer. Os conjuntos prontos (player de música, relógio, processador, placa de vídeo, rede, medidor líquido) entram como uma peça só.
+- **Ajustes**: brilho, horário de descanso, orientação, troca automática de tema, modo música, letras, clima por cidade, iniciar com o Windows e sensores ao vivo.
+
+Os dados aparecem no texto como etiquetas com nome ("Temp. do processador"), e as fontes, pelo nome. Fórmulas e ajustes técnicos ficam em "Mostrar opções avançadas". Também dá para soltar uma foto, GIF ou vídeo no editor e trocar as cores do tema inteiro com um controle.
 
 <p align="center">
   <img src="./docs/img/studio_gallery.png" width="94%" alt="Galeria de temas do Kalkan Studio" />
@@ -211,7 +220,7 @@ O `config.toml` é criado ao lado do executável. Todas as opções estão em [c
 | `driver` | `"auto"` | `auto` (nativo, com a DLL do fabricante de reserva), `native` ou `dll` |
 | `night_mode`, `night_from`, `night_to`, `night_brightness` | `false`, `"23:00"`, `"07:00"`, `10` | Horário de descanso (`0` = tela apagada) |
 | `max_fps` | `24` | 1–30. Fundos animados custam CPU proporcional ao FPS |
-| `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientação (180° corresponde à montagem do Kalkan Aura LCD 240) |
+| `flip_vertical` / `flip_horizontal` | `true` / `true` | Orientação (180° corresponde à montagem do Kalkan Aura LCD) |
 | `music_mode` / `music_theme` | `true` / `"now_playing"` | Troca para o tema de música enquanto algo toca |
 | `lyrics` | `true` | Busca letras sincronizadas no LRCLIB (envia título, artista, álbum e duração) |
 | `splash` / `splash_ms` | `true` / `2600` | Tela de inicialização e sua duração |
@@ -222,7 +231,7 @@ O `config.toml` é criado ao lado do executável. Todas as opções estão em [c
 kind = "process"
 process = "GTA5.exe"
 foreground_only = true
-theme = "cyberpunk"
+theme = "orbita"
 priority = 5
 
 [[triggers]]                 # GPU quente: tema de alerta (liga após 3 s, volta após 10 s)

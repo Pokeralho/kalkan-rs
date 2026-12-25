@@ -71,6 +71,14 @@ impl CpuCollector {
         Self { sys, temp, rapl }
     }
 
+    /// Só o uso, total e por núcleo.
+    pub fn update_usage(&mut self, s: &mut Snapshot) {
+        self.sys.refresh_cpu_usage();
+        s.cpu_cores.clear();
+        s.cpu_cores.extend(self.sys.cpus().iter().map(|c| c.cpu_usage()));
+        s.cpu_usage = Some(self.sys.global_cpu_usage() as f64);
+    }
+
     pub fn update(&mut self, s: &mut Snapshot) {
         self.sys.refresh_cpu_specifics(CpuRefreshKind::new().with_cpu_usage().with_frequency());
         let cpus = self.sys.cpus();

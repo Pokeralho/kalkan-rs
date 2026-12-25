@@ -1,108 +1,87 @@
-# ╔══════════════════════════════════════════════════════════════════╗
-# ║  TELA DE INICIALIZAÇÃO — DARK HUB                                  ║
-# ╚══════════════════════════════════════════════════════════════════╝
-# Exibida por `splash_ms` (config.toml) antes do tema ativo.
-# É um tema comum: edite aqui ou no Kalkan Studio ("Tela de inicialização").
-# `t` = segundos desde que a tela apareceu (usado nas animações e na barra).
+# Dark Hub — Abertura — tela mostrada ao ligar
+# Troque `accent` na paleta para recolorir o tema inteiro.
+# `t` = segundos desde que a tela apareceu. Fica na tela por `splash_ms` (config.toml).
 
 [meta]
-name = "Dark Hub — Inicialização"
+name = "Dark Hub — Abertura"
 author = "Dark Hub"
+description = "tela mostrada ao ligar"
 fps = 30
-font = "bahnschrift.ttf"
+font = "segoeui.ttf"
 
 [palette]
-ice = "#38E1F0"
-ice_soft = "#38E1F033"
-deep = "#07090D"
+accent = "#8FE6F2"
+bg = "#000000"
+surface = "#13191B"
+text = "#EEF5F6"
+muted = "#8FA0A5"
+warm = "#FFC46B"
+hot = "#FF6B5E"
 
 [background]
 type = "solid"
-color = "$deep"
+color = "$bg"
 
-# Halo atrás do floco
+# Anel
 [[widgets.shape]]
-kind = "ellipse"
-x = 70
-y = 6
-width = 180
-height = 180
-fill_gradient = ["#38E1F040", "#38E1F000"]
-gradient_type = "radial"
-z = 0
-animation = "pulse"
-animation_speed = 0.6
-
-# Floco de neve: um braço (haste + duas forquilhas) repetido 6× ao redor do centro.
-[[widgets.shape]]
-kind = "line"
+kind = "polygon"
 x = 100
-y = 36
+y = 22
 width = 120
 height = 120
-points = [[0.5, 0.5], [0.5, 0.05]]
-paths = [
-  [[0.37, 0.11], [0.5, 0.24], [0.63, 0.11]],
-  [[0.41, 0.28], [0.5, 0.37], [0.59, 0.28]],
-]
-repeat = 6
-stroke = "$ice"
-stroke_width = 4.5
-z = 2
-animation = "spin"
-animation_speed = 0.22
-glow = "$ice/45"
-glow_radius = 7
+points = [[0.1052, 0.529], [0.1045, 0.4838], [0.1089, 0.4388], [0.1184, 0.3946], [0.1329, 0.3518], [0.1522, 0.311], [0.176, 0.2725], [0.2041, 0.2371], [0.236, 0.2051], [0.2713, 0.1769], [0.3096, 0.1529], [0.3504, 0.1335], [0.3932, 0.1188], [0.4373, 0.1092], [0.4823, 0.1046], [0.5275, 0.1051], [0.5723, 0.1108], [0.6162, 0.1216], [0.6586, 0.1373], [0.6989, 0.1578], [0.7366, 0.1827], [0.7712, 0.2117], [0.8023, 0.2445], [0.8295, 0.2806], [0.8523, 0.3196], [0.8706, 0.361], [0.884, 0.4041], [0.8925, 0.4485], [0.8958, 0.4936], [0.8939, 0.5388], [0.8869, 0.5834], [0.8749, 0.627], [0.858, 0.6689], [0.8364, 0.7086], [0.8104, 0.7456], [0.7804, 0.7794], [0.7468, 0.8095], [0.7099, 0.8356], [0.6702, 0.8574], [0.6284, 0.8744], [0.5849, 0.8866], [0.5403, 0.8938], [0.4951, 0.8958], [0.45, 0.8927], [0.4056, 0.8844], [0.4122, 0.8787], [0.4184, 0.8724], [0.4243, 0.8659], [0.4297, 0.8589], [0.4657, 0.8604], [0.5017, 0.8578], [0.5371, 0.8511], [0.5716, 0.8405], [0.6047, 0.8261], [0.636, 0.8081], [0.665, 0.7867], [0.6914, 0.7622], [0.715, 0.7349], [0.7353, 0.7051], [0.7521, 0.6732], [0.7653, 0.6396], [0.7746, 0.6047], [0.7799, 0.5691], [0.7812, 0.533], [0.7784, 0.497], [0.7716, 0.4616], [0.7609, 0.4272], [0.7464, 0.3942], [0.7283, 0.363], [0.7067, 0.334], [0.6821, 0.3077], [0.6547, 0.2843], [0.6248, 0.2641], [0.5928, 0.2473], [0.5592, 0.2343], [0.5243, 0.2252], [0.4886, 0.22], [0.4526, 0.2188], [0.4166, 0.2218], [0.3812, 0.2287], [0.3468, 0.2395], [0.3138, 0.2542], [0.2827, 0.2724], [0.2539, 0.2941], [0.2276, 0.3188], [0.2043, 0.3463], [0.1842, 0.3763], [0.1677, 0.4083], [0.1548, 0.442], [0.142, 0.4635], [0.1294, 0.4852], [0.1171, 0.5069]]
+fill = "$accent"
+animation = "fade_in"
+animation_speed = 0.9
+z = 1
 
-# Núcleo
+# A gota enche enquanto o programa abre
 [[widgets.shape]]
-kind = "regular"
-sides = 6
-x = 150
-y = 86
-width = 20
-height = 20
-rotation = 30
-fill = "$deep"
-stroke = "$ice"
-stroke_width = 3
+kind = "polygon"
+x = 112.0
+y = 65.1
+width = 39.0
+height = 63.4
+points = [[0.5, 0], [0.5651, 0.07294], [0.6327, 0.1443], [0.7007, 0.2144], [0.7668, 0.2835], [0.8288, 0.3518], [0.8846, 0.4197], [0.9317, 0.4875], [0.9682, 0.5553], [0.9917, 0.6235], [1, 0.6924], [0.9924, 0.7458], [0.9698, 0.7976], [0.933, 0.8462], [0.883, 0.8901], [0.8214, 0.928], [0.75, 0.9588], [0.671, 0.9815], [0.5868, 0.9953], [0.5, 1], [0.4132, 0.9953], [0.329, 0.9815], [0.25, 0.9588], [0.1786, 0.928], [0.117, 0.8901], [0.06699, 0.8462], [0.03015, 0.7976], [0.007596, 0.7458], [0, 0.6924], [0.008323, 0.6235], [0.03182, 0.5553], [0.06826, 0.4875], [0.1154, 0.4197], [0.1712, 0.3518], [0.2332, 0.2835], [0.2993, 0.2144], [0.3673, 0.1443], [0.4349, 0.07294]]
+fill = "#8FE6F226"
+animation = "fade_in"
+animation_speed = 0.9
+z = 2
+
+[[widgets.shape]]
+kind = "polygon"
+x = 112.0
+y = 65.1
+width = 39.0
+height = 63.4
+points = [[0.5, 0], [0.5651, 0.07294], [0.6327, 0.1443], [0.7007, 0.2144], [0.7668, 0.2835], [0.8288, 0.3518], [0.8846, 0.4197], [0.9317, 0.4875], [0.9682, 0.5553], [0.9917, 0.6235], [1, 0.6924], [0.9924, 0.7458], [0.9698, 0.7976], [0.933, 0.8462], [0.883, 0.8901], [0.8214, 0.928], [0.75, 0.9588], [0.671, 0.9815], [0.5868, 0.9953], [0.5, 1], [0.4132, 0.9953], [0.329, 0.9815], [0.25, 0.9588], [0.1786, 0.928], [0.117, 0.8901], [0.06699, 0.8462], [0.03015, 0.7976], [0.007596, 0.7458], [0, 0.6924], [0.008323, 0.6235], [0.03182, 0.5553], [0.06826, 0.4875], [0.1154, 0.4197], [0.1712, 0.3518], [0.2332, 0.2835], [0.2993, 0.2144], [0.3673, 0.1443], [0.4349, 0.07294]]
+fill = "$accent"
+metric = "clamp((t - 0.3) / 1.6 * 100, 0, 100)"
+min = 0
+max = 100
+fill_direction = 270
 z = 3
 
+# Nome
 [[widgets.text]]
-text = "DARK HUB"
-size = 30
+text = "Dark Hub"
+font = "seguisb.ttf"
+size = 38
 x = 160
-y = 168
-align = "center"
-color_hex = "#FFFFFF"
-letter_spacing = 7
-z = 4
+y = 154
+color_hex = "$text"
 animation = "slide_up"
-animation_speed = 1.1
-glow = "$ice_soft"
-glow_radius = 6
+align = "center"
+z = 4
 
 [[widgets.text]]
-text = "painel · kalkan display"
-size = 11
+text = "Kalkan Aura LCD"
+font = "seguisb.ttf"
+size = 16
 x = 160
 y = 204
-align = "center"
-color_hex = "#6B7A8C"
-letter_spacing = 1.5
-z = 4
+color_hex = "$muted"
 animation = "fade_in"
-animation_speed = 0.8
-
-# Barra de carregamento guiada pelo tempo
-[[widgets.bar]]
-metric = "clamp(t / 2.3 * 100, 0, 100)"
-x = 110
-y = 224
-width = 100
-height = 3
-radius = 1.5
-color_gradient = ["#1A6CFF", "$ice"]
-track_color = "#FFFFFF14"
-smooth = false
-z = 4
+animation_speed = 0.7
+align = "center"
+z = 5

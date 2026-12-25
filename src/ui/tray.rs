@@ -74,28 +74,17 @@ struct Tray {
     hotkeys: Vec<(i32, String)>,
 }
 
-/// Ícone 32x32 gerado em código: anel ciano/magenta sobre fundo escuro, com
-/// uma bolinha vermelha no canto quando o display não está funcionando.
+/// Ícone da bandeja (32x32 RGBA), com uma bolinha vermelha no canto quando o
+/// display não está funcionando.
 fn make_icon(alert: bool) -> Icon {
     const S: usize = 32;
-    let mut rgba = vec![0u8; S * S * 4];
-    for y in 0..S {
-        for x in 0..S {
-            let (fx, fy) = (x as f32 + 0.5 - 16.0, y as f32 + 0.5 - 16.0);
-            let d = (fx * fx + fy * fy).sqrt();
-            let i = (y * S + x) * 4;
-            let body = (15.5 - d).clamp(0.0, 1.0);
-            let ring = (2.6 - (d - 11.0).abs()).clamp(0.0, 1.0);
-            let t = (fx.atan2(fy) / std::f32::consts::PI + 1.0) / 2.0;
-            let (r, g, b) = (
-                (20.0 + ring * (255.0 * t)) as u8,
-                (20.0 + ring * (230.0 * (1.0 - t))) as u8,
-                (30.0 + ring * 225.0) as u8,
-            );
-            rgba[i..i + 4].copy_from_slice(&[r, g, b, (body * 255.0) as u8]);
-            let dot = ((fx - 9.0).powi(2) + (fy - 9.0).powi(2)).sqrt();
-            if alert && dot < 7.0 {
-                rgba[i..i + 4].copy_from_slice(if dot < 5.5 { &[248, 60, 60, 255] } else { &[10, 10, 17, 255] });
+    let mut rgba = include_bytes!("icon32.rgba").to_vec();
+    if alert {
+        for (i, px) in rgba.chunks_exact_mut(4).enumerate() {
+            let (x, y) = ((i % S) as f32 + 0.5, (i / S) as f32 + 0.5);
+            let dot = ((x - 25.0).powi(2) + (y - 25.0).powi(2)).sqrt();
+            if dot < 7.0 {
+                px.copy_from_slice(if dot < 5.5 { &[248, 60, 60, 255] } else { &[9, 11, 12, 255] });
             }
         }
     }

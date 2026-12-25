@@ -1,161 +1,183 @@
-# ╔══════════════════════════════════════════════════════════════════╗
-# ║  NOW PLAYING — capa, player e letra sincronizada                   ║
-# ╚══════════════════════════════════════════════════════════════════╝
-# Fundo = capa desfocada (troca com crossfade). As cores $album_* vêm da
-# capa atual: o tema inteiro se adapta a cada música.
-# Usado pelo "modo música automático" (config: music_mode / music_theme).
+# Now Playing — capa, tempo e letra; as cores vêm da capa
+# Troque `accent` na paleta para recolorir o tema inteiro.
+# Usado pelo modo música (Ajustes, Música). `$album_light` é tirada da capa atual.
 
 [meta]
 name = "Now Playing"
 author = "Dark Hub"
+description = "capa, tempo e letra; as cores vêm da capa"
 fps = 24
 font = "segoeui.ttf"
 
+[palette]
+accent = "#8FE6F2"
+bg = "#000000"
+surface = "#13191B"
+text = "#EEF5F6"
+muted = "#8FA0A5"
+warm = "#FFC46B"
+hot = "#FF6B5E"
+
 [background]
 type = "album"
-color = "#0B0B12"   # usado enquanto não há capa
-blur = 16
-dim = 0.42
+color = "$bg"   # enquanto não há capa
+blur = 18
+dim = 0.5
 
-# Véu escuro de cima para baixo para dar contraste à letra
+# Escurece a parte da letra
 [[widgets.shape]]
 kind = "rect"
 x = 0
 y = 0
 width = 320
 height = 240
-fill_gradient = ["#00000000", "#000000B0"]
+fill_gradient = ["#00000000", "#000000CC"]
 gradient_angle = 90
-z = 0
+visible_if = "media_active == 1"
+z = 1
 
-# ── Capa ──
+# Capa
 [[widgets.album_art]]
 x = 14
-y = 16
-width = 104
-height = 104
-radius = 10
+y = 14
+width = 108
+height = 108
+radius = 12
 placeholder = "#FFFFFF14"
-z = 2
-glow = "#000000B0"
-glow_radius = 7
 visible_if = "media_active == 1"
+z = 2
 
-# ── Informações ──
+# Faixa
 [[widgets.text]]
 text = "{media_title}"
 font = "seguisb.ttf"
-size = 18
-x = 130
-y = 18
-max_width = 178
-color_hex = "#FFFFFF"
-shadow = "#00000088"
-z = 3
+size = 21
+x = 136
+y = 14
+color_hex = "$text"
+max_width = 172
 animation = "marquee"
-animation_speed = 0.7
+animation_speed = 0.6
 visible_if = "media_active == 1"
+z = 3
 
 [[widgets.text]]
 text = "{media_artist}"
-size = 13
-x = 130
-y = 45
-max_width = 178
+font = "seguisb.ttf"
+size = 16
+x = 136
+y = 44
 color_hex = "$album_light"
-z = 3
+max_width = 172
 visible_if = "media_active == 1"
-
-[[widgets.text]]
-text = "{media_album}"
-size = 11
-x = 130
-y = 64
-max_width = 178
-color_hex = "#FFFFFF80"
-z = 3
-visible_if = "media_active == 1"
-
-# ── Player ──
-[[widgets.text]]
-text = "{media_icon}"
-size = 12
-x = 130
-y = 92
-color_hex = "$album_vibrant"
-z = 3
-visible_if = "media_active == 1"
+z = 4
 
 [[widgets.text]]
 text = "{media_position_str}"
-size = 11
-x = 146
-y = 93
-color_hex = "#FFFFFFCC"
-z = 3
-visible_if = "media_active == 1"
+font = "seguisb.ttf"
+size = 14
+x = 136
+y = 85
+color_hex = "$text"
+visible_if = "media_active == 1 && media_duration > 0"
+z = 5
 
 [[widgets.text]]
 text = "{media_duration_str}"
-size = 11
+font = "seguisb.ttf"
+size = 14
 x = 308
-y = 93
+y = 85
+color_hex = "#FFFFFFA6"
 align = "right"
-color_hex = "#FFFFFF88"
-z = 3
-visible_if = "media_active == 1"
+visible_if = "media_active == 1 && media_duration > 0"
+z = 6
 
 [[widgets.bar]]
 metric = "media_progress"
-x = 130
-y = 112
-width = 178
-height = 4
-radius = 2
-color_hex = "$album_vibrant"
-track_color = "#FFFFFF26"
-z = 3
-glow = "$album_vibrant/45"
-glow_radius = 2
-visible_if = "media_active == 1"
+x = 136
+y = 110
+width = 172
+height = 6
+radius = 3
+color_hex = "$text"
+track_color = "#FFFFFF33"
+visible_if = "media_active == 1 && media_duration > 0"
+z = 7
 
-# ── Letra ──
+# Letra
 [[widgets.lyrics]]
 x = 12
 y = 132
 width = 296
-height = 100
+height = 102
 font = "seguisb.ttf"
-size = 16
-size_other = 12.5
+size = 19
+size_other = 14
 color_hex = "#FFFFFF"
-color_dim = "#FFFFFF8C"
+color_dim = "#FFFFFF99"
 lines = 3
-line_gap = 7
-empty_text = "♪"
-z = 3
+line_gap = 8
+align = "center"
+empty_text = ""
 visible_if = "media_active == 1"
+z = 8
 
-# ── Nada tocando ──
+# Sem letra: o relógio
 [[widgets.text]]
 text = "{time:%H:%M}"
 font = "segoeuil.ttf"
-size = 64
+size = 66
 x = 160
-y = 104
+y = 182
+color_hex = "$text"
+visible_if = "media_active == 1 && lyrics_available == 0"
 align = "center"
 valign = "middle"
-color_hex = "#FFFFFF"
-z = 3
+z = 9
+
+# Nada tocando
+[[widgets.shape]]
+kind = "polygon"
+x = 142
+y = 38
+width = 36
+height = 36
+points = [[0.1052, 0.529], [0.1045, 0.4838], [0.1089, 0.4388], [0.1184, 0.3946], [0.1329, 0.3518], [0.1522, 0.311], [0.176, 0.2725], [0.2041, 0.2371], [0.236, 0.2051], [0.2713, 0.1769], [0.3096, 0.1529], [0.3504, 0.1335], [0.3932, 0.1188], [0.4373, 0.1092], [0.4823, 0.1046], [0.5275, 0.1051], [0.5723, 0.1108], [0.6162, 0.1216], [0.6586, 0.1373], [0.6989, 0.1578], [0.7366, 0.1827], [0.7712, 0.2117], [0.8023, 0.2445], [0.8295, 0.2806], [0.8523, 0.3196], [0.8706, 0.361], [0.884, 0.4041], [0.8925, 0.4485], [0.8958, 0.4936], [0.8939, 0.5388], [0.8869, 0.5834], [0.8749, 0.627], [0.858, 0.6689], [0.8364, 0.7086], [0.8104, 0.7456], [0.7804, 0.7794], [0.7468, 0.8095], [0.7099, 0.8356], [0.6702, 0.8574], [0.6284, 0.8744], [0.5849, 0.8866], [0.5403, 0.8938], [0.4951, 0.8958], [0.45, 0.8927], [0.4056, 0.8844], [0.4122, 0.8787], [0.4184, 0.8724], [0.4243, 0.8659], [0.4297, 0.8589], [0.4657, 0.8604], [0.5017, 0.8578], [0.5371, 0.8511], [0.5716, 0.8405], [0.6047, 0.8261], [0.636, 0.8081], [0.665, 0.7867], [0.6914, 0.7622], [0.715, 0.7349], [0.7353, 0.7051], [0.7521, 0.6732], [0.7653, 0.6396], [0.7746, 0.6047], [0.7799, 0.5691], [0.7812, 0.533], [0.7784, 0.497], [0.7716, 0.4616], [0.7609, 0.4272], [0.7464, 0.3942], [0.7283, 0.363], [0.7067, 0.334], [0.6821, 0.3077], [0.6547, 0.2843], [0.6248, 0.2641], [0.5928, 0.2473], [0.5592, 0.2343], [0.5243, 0.2252], [0.4886, 0.22], [0.4526, 0.2188], [0.4166, 0.2218], [0.3812, 0.2287], [0.3468, 0.2395], [0.3138, 0.2542], [0.2827, 0.2724], [0.2539, 0.2941], [0.2276, 0.3188], [0.2043, 0.3463], [0.1842, 0.3763], [0.1677, 0.4083], [0.1548, 0.442], [0.142, 0.4635], [0.1294, 0.4852], [0.1171, 0.5069]]
+fill = "$accent"
 visible_if = "media_active == 0"
+z = 10
+
+[[widgets.shape]]
+kind = "polygon"
+x = 142
+y = 38
+width = 36
+height = 36
+points = [[0.2625, 0.3592], [0.2891, 0.4072], [0.3167, 0.454], [0.3439, 0.4999], [0.3694, 0.5451], [0.3916, 0.5899], [0.4092, 0.6346], [0.4208, 0.6796], [0.425, 0.725], [0.4209, 0.7612], [0.4089, 0.7955], [0.3895, 0.8263], [0.3638, 0.852], [0.333, 0.8714], [0.2987, 0.8834], [0.2625, 0.8875], [0.2263, 0.8834], [0.192, 0.8714], [0.1612, 0.852], [0.1355, 0.8263], [0.1161, 0.7955], [0.1041, 0.7612], [0.1, 0.725], [0.1042, 0.6796], [0.1158, 0.6346], [0.1334, 0.5899], [0.1556, 0.5451], [0.1811, 0.4999], [0.2083, 0.454], [0.2359, 0.4072]]
+fill = "$accent"
+visible_if = "media_active == 0"
+z = 11
 
 [[widgets.text]]
-text = "nada tocando"
-size = 13
+text = "{time:%H:%M}"
+font = "segoeuil.ttf"
+size = 80
 x = 160
-y = 150
+y = 122
+color_hex = "$text"
 align = "center"
-color_hex = "#FFFFFF66"
-letter_spacing = 2
-z = 3
+valign = "middle"
 visible_if = "media_active == 0"
+z = 12
+
+[[widgets.text]]
+text = "Nada tocando"
+font = "seguisb.ttf"
+size = 17
+x = 160
+y = 174
+color_hex = "$muted"
+align = "center"
+visible_if = "media_active == 0"
+z = 13

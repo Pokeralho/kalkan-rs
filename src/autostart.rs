@@ -119,7 +119,7 @@ mod imp {
         std::fs::write(
             &file,
             format!(
-                "[Desktop Entry]\nType=Application\nName=Kalkan-RS\nComment=Painel do display do Kalkan Aura LCD 240\nExec={}\nPath={}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+                "[Desktop Entry]\nType=Application\nName=Kalkan-RS\nComment=Painel do display do Kalkan Aura LCD\nExec={}\nPath={}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
                 command_for(&exe),
                 dir.display()
             ),

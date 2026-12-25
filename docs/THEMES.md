@@ -218,7 +218,7 @@ max = 100
 fill_direction = 270           # 270 = de baixo para cima; 0 = da esquerda
 ```
 
-Exemplo: o floco da tela de inicialização é **uma única camada**. São uma haste (`points`) e duas forquilhas (`paths`), repetidas 6× com `repeat = 6`.
+Exemplos: a gota do tema Nível é um `polygon` com `metric`, que enche conforme o uso. O **Floco** do Studio é uma única camada: uma haste (`points`) e duas forquilhas (`paths`), repetidas 6× com `repeat = 6`.
 
 ### `rect`
 
@@ -383,7 +383,7 @@ sin(t * 3) * 0.5 + 0.5               oscilação
 | `{cpu_temp*1.8+32:.0}` | Expressão formatada |
 | `{time}` / `{time:%H:%M:%S}` | Hora no formato [strftime](https://docs.rs/chrono/latest/chrono/format/strftime/index.html) |
 | `{date}` / `{date:%d/%m}` | Data |
-| `{weekday}` | Nome do dia |
+| `{weekday}` | Nome do dia em português (`Sexta-feira`); `%A`, `%a`, `%B` e `%b` também saem em português |
 | `{media_title}` | Texto (ver tabela) |
 | `{{` / `}}` | Chaves literais |
 
@@ -411,7 +411,7 @@ sin(t * 3) * 0.5 + 0.5               oscilação
 
 ## Tela de inicialização
 
-A tela de inicialização é um tema comum, guardado em `assets/splash/`. Ela aparece por `splash_ms` milissegundos quando o serviço inicia. Edite pelo Kalkan Studio, escolhendo **Tela de inicialização** na lista de temas, ou direto no arquivo. A variável `t` permite sincronizar animações e barras de carregamento.
+A tela de inicialização é um tema comum, guardado em `assets/splash/`. Ela aparece por `splash_ms` milissegundos quando o serviço inicia. Edite pelo Kalkan Studio, em **Ajustes → Geral → Personalizar a tela de abertura**, ou direto no arquivo. A variável `t` permite sincronizar animações e barras de carregamento.
 
 ## Dicas de desempenho
 

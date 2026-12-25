@@ -41,7 +41,12 @@ jobs:
           Copy-Item README.md, README.pt-BR.md, LICENSE, CHANGELOG.md, config.example.toml $dir
           Copy-Item -Recurse assets "$dir/assets"
           Compress-Archive -Path "$dir/*" -DestinationPath $zip
-          $lines = foreach ($f in @($zip, "$dir/kalkan-rs.exe", "$dir/kalkan-studio.exe")) {
+          $setup = "Kalkan-RS-$v-setup.exe"
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          & $nsis -V2 -INPUTCHARSET UTF8 "-DVERSION=$v" "-DSRC=$PWD\$dir" "-DOUT=$PWD\$setup" packaging\windows\kalkan-rs.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $lines = foreach ($f in @($setup, $zip, "$dir/kalkan-rs.exe", "$dir/kalkan-studio.exe")) {
             $h = (Get-FileHash -Algorithm SHA256 $f).Hash.ToLower()
             "$h  $(Split-Path $f -Leaf)"
           }
@@ -53,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           $v = $env:TAG.TrimStart('v')
-          gh release upload $env:TAG "Kalkan-RS-$v-win-x64.zip" SHA256SUMS-windows.txt --clobber
+          gh release upload $env:TAG "Kalkan-RS-$v-setup.exe" "Kalkan-RS-$v-win-x64.zip" SHA256SUMS-windows.txt --clobber
 
   linux:
     runs-on: ubuntu-24.04

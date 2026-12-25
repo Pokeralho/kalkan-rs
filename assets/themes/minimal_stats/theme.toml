@@ -1,123 +1,129 @@
-# ╔══════════════════════════════════════════════════════════════════╗
-# ║  MINIMAL CLEAN — relógio grande, clima, rede e gráfico de linha    ║
-# ╚══════════════════════════════════════════════════════════════════╝
-# Tema estático: renderiza só quando um valor muda (≈1x por segundo),
-# consumo de CPU praticamente zero.
-# Clima: defina weather_lat / weather_lon no config.toml (Open-Meteo, sem chave).
+# Minimal — relógio grande, clima e o essencial
+# Troque `accent` na paleta para recolorir o tema inteiro.
+# O clima aparece quando a cidade está definida em Ajustes, Clima.
 
 [meta]
-name = "Minimal Clean"
-author = "kalkan-rs"
-description = "Relógio, clima, velocidade de rede e histórico"
+name = "Minimal"
+author = "Dark Hub"
+description = "relógio grande, clima e o essencial"
 fps = 15
+font = "segoeui.ttf"
+
+[palette]
+accent = "#8FE6F2"
+bg = "#000000"
+surface = "#13191B"
+text = "#EEF5F6"
+muted = "#8FA0A5"
+warm = "#FFC46B"
+hot = "#FF6B5E"
 
 [background]
-type = "static"
-path = "bg.png"
-fit = "cover"
+type = "solid"
+color = "$bg"
 
-# ─────────────── Relógio ───────────────
+# Relógio
 [[widgets.text]]
 text = "{time:%H:%M}"
-font = "segoeuil.ttf"   # Segoe UI Light
-size = 76
+font = "segoeuil.ttf"
+size = 124
 x = 160
-y = 4
+y = 82
+color_hex = "$text"
 align = "center"
-color_hex = "#F2F4F8"
-z = 2
-
-[[widgets.text]]
-text = "{date:%d/%m/%Y}   ·   {weather_temp:.0}°C  {weather_desc}"
-font = "segoeui.ttf"
-size = 14
-x = 160
-y = 100
-align = "center"
-max_width = 300
-color_hex = "#9AA4B8"
-z = 2
-
-[[widgets.rect]]
-x = 16
-y = 128
-width = 288
-height = 1
-color_hex = "#FFFFFF22"
+valign = "middle"
 z = 1
 
-# ─────────────── Rede ───────────────
 [[widgets.text]]
-text = "↓  {net_down}"
-font = "seguisb.ttf"    # Segoe UI Semibold
-size = 15
-x = 16
-y = 136
-color_hex = "#6EC1FF"
+text = "{weekday}, {date:%d/%m}"
+font = "seguisb.ttf"
+size = 18
+x = 160
+y = 144
+color_hex = "$muted"
+align = "center"
 z = 2
 
+# Clima
 [[widgets.text]]
-text = "↑  {net_up}"
+text = "{weather_temp:.0}° {weather_desc}"
 font = "seguisb.ttf"
 size = 15
-x = 304
-y = 136
-align = "right"
-color_hex = "#FFB36E"
-z = 2
-
-[[widgets.sparkline]]
-metric = "net_down_kb"
-x = 16
-y = 160
-width = 288
-height = 48
-seconds = 60
-min = 0
-color_hex = "#6EC1FF"
-fill_opacity = 0.28
-stroke_width = 1.6
-z = 1
-
-[[widgets.sparkline]]
-metric = "net_up_kb"
-x = 16
-y = 160
-width = 288
-height = 48
-seconds = 60
-min = 0
-color_hex = "#FFB36E"
-fill_opacity = 0.0
-stroke_width = 1.2
-z = 1
-
-# ─────────────── Rodapé ───────────────
-[[widgets.text]]
-text = "CPU {cpu_usage:.0}% · {cpu_temp}°"
-font = "segoeui.ttf"
-size = 12
-x = 16
-y = 216
-color_hex = "#7D879B"
-z = 2
-
-[[widgets.text]]
-text = "GPU {gpu_usage:.0}% · {gpu_temp}°"
-font = "segoeui.ttf"
-size = 12
 x = 160
-y = 216
+y = 8
+color_hex = "$accent"
+max_width = 292
+visible_if = "weather_temp > -100"
 align = "center"
-color_hex = "#7D879B"
-z = 2
+z = 3
+
+# Essencial
+[[widgets.rect]]
+x = 14
+y = 182
+width = 292
+height = 1
+color_hex = "#FFFFFF20"
+z = 4
 
 [[widgets.text]]
-text = "RAM {ram_pct:.0}%"
-font = "segoeui.ttf"
-size = 12
-x = 304
-y = 216
+text = "CPU"
+font = "seguisb.ttf"
+size = 13
+x = 15
+y = 188
+color_hex = "$muted"
+align = "left"
+z = 5
+
+[[widgets.text]]
+text = "{cpu_temp:.0}°"
+font = "seguisb.ttf"
+size = 24
+x = 15
+y = 202
+color_hex = "$text"
+align = "left"
+color_rules = [{ when = "cpu_temp >= 85", color = "$hot" }, { when = "cpu_temp >= 75", color = "$warm" }]
+z = 6
+
+[[widgets.text]]
+text = "GPU"
+font = "seguisb.ttf"
+size = 13
+x = 160
+y = 188
+color_hex = "$muted"
+align = "center"
+z = 7
+
+[[widgets.text]]
+text = "{gpu_temp:.0}°"
+font = "seguisb.ttf"
+size = 24
+x = 160
+y = 202
+color_hex = "$text"
+align = "center"
+color_rules = [{ when = "gpu_temp >= 85", color = "$hot" }, { when = "gpu_temp >= 75", color = "$warm" }]
+z = 8
+
+[[widgets.text]]
+text = "RAM"
+font = "seguisb.ttf"
+size = 13
+x = 306
+y = 188
+color_hex = "$muted"
 align = "right"
-color_hex = "#7D879B"
-z = 2
+z = 9
+
+[[widgets.text]]
+text = "{ram_pct:.0}%"
+font = "seguisb.ttf"
+size = 24
+x = 306
+y = 202
+color_hex = "$text"
+align = "right"
+z = 10

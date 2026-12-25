@@ -15,6 +15,11 @@ const S = {
   themeId: null,
   doc: null,            // { meta, background, layers: [...] }
   sel: -1,              // índice da camada selecionada
+  extra: [],            // outras camadas selecionadas junto (Shift+clique)
+  view: "themes",       // themes | editor | settings
+  cat: "tela",          // categoria aberta em Ajustes
+  folds: {},            // seções abertas no painel (título → aberta)
+  fonts: [],            // { file, name }
   bounds: new Map(),    // z(índice) → [x,y,w,h] vindos do motor
   zoom: 3,
   snap: true,
@@ -68,32 +73,46 @@ Object.assign(SNIPPET_NAME, {
 const VISIBLE = [["", "Sempre"], ["media_active == 1", "Quando há música aberta"], ["media_active == 0", "Quando não há música"], ["cpu_temp >= 80", "Processador a 80 °C ou mais"], ["gpu_temp >= 80", "Placa de vídeo a 80 °C ou mais"], ["hour >= 18 || hour < 6", "À noite (18h às 6h)"]];
 
 // ───────────────────────── Definições de widgets ─────────────────────────
-const ICONS = {
-  text: "T", radial_gauge: "◔", bar: "▬", sparkline: "∿", image: "▣", rect: "□", shape: "◆", cores: "▥",
-  album_art: "◫", lyrics: "♪",
-};
-const SHAPE_ICONS = { rect: "□", ellipse: "○", regular: "⬡", star: "★", polygon: "⬠", line: "╱" };
-
 const svgIcon = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 const PALETTE = [
   { label: "Texto", icon: svgIcon('<path d="M5 6h14M12 6v13"/>'), make: () => ({ type: "text", text: "Texto {cpu_temp}°", size: 22, x: 160, y: 120, align: "center", valign: "middle", color_hex: "#FFFFFF", font: "segoeui.ttf" }) },
-  { label: "Medidor", icon: svgIcon('<path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/>'), make: () => ({ type: "radial_gauge", metric: "cpu_usage", min: 0, max: 100, center_x: 160, center_y: 120, radius: 48, start_angle: -135, end_angle: 135, stroke_width: 8, color_gradient: ["#22D3EE", "#8B6CFF", "#FF4FD8"], track_color: "#FFFFFF1F", rounded_caps: true, smooth: true }) },
-  { label: "Barra", icon: svgIcon('<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M5 12h8"/>'), make: () => ({ type: "bar", metric: "ram_pct", min: 0, max: 100, x: 100, y: 116, width: 120, height: 8, radius: 4, orientation: "horizontal", color_gradient: ["#34D399", "#FBBF24", "#F87171"], track_color: "#FFFFFF1F", smooth: true }) },
-  { label: "Gráfico", icon: svgIcon('<path d="M3 17l5-6 4 3 4-7 5 5"/>'), make: () => ({ type: "sparkline", metric: "cpu_usage", x: 60, y: 90, width: 200, height: 60, seconds: 30, min: 0, max: 100, color_hex: "#22D3EE", fill_opacity: 0.25, stroke_width: 1.5 }) },
-  { label: "Retângulo", icon: svgIcon('<rect x="4" y="6" width="16" height="12" rx="3"/>'), make: () => shape("rect", { corner_radius: 10, fill: "#8B6CFF55", stroke: "#8B6CFF", stroke_width: 1.5 }) },
-  { label: "Elipse", icon: svgIcon('<ellipse cx="12" cy="12" rx="8" ry="6"/>'), make: () => shape("ellipse", { fill_gradient: ["#22D3EE", "#8B6CFF"], gradient_type: "radial" }) },
-  { label: "Polígono", icon: svgIcon('<path d="M12 3l8 6-3 10H7L4 9z"/>'), make: () => shape("regular", { sides: 6, fill: "#22D3EE44", stroke: "#22D3EE", stroke_width: 2 }) },
-  { label: "Estrela", icon: svgIcon('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'), make: () => shape("star", { sides: 5, inner_ratio: 0.45, fill_gradient: ["#FBBF24", "#FF4FD8"], gradient_angle: 90 }) },
-  { label: "Livre", icon: svgIcon('<path d="M4 18l3-11 6 4 3-6 4 13z"/>'), make: () => shape("polygon", { points: [[0, 1], [0.15, 0.2], [0.45, 0.55], [0.7, 0], [1, 1]], fill_gradient: ["#34D39988", "#22D3EE22"], gradient_angle: 90, stroke: "#34D399", stroke_width: 1.5 }) },
+  { label: "Medidor", icon: svgIcon('<path d="M5 17a8 8 0 1 1 14 0"/><path d="M12 13l4-4"/>'), make: () => ({ type: "radial_gauge", metric: "cpu_usage", min: 0, max: 100, center_x: 160, center_y: 120, radius: 48, start_angle: -135, end_angle: 135, stroke_width: 8, color_gradient: ["#8FE6F2"], track_color: "#FFFFFF20", rounded_caps: true, smooth: true }) },
+  { label: "Barra", icon: svgIcon('<rect x="3" y="9" width="18" height="6" rx="3"/><path d="M5 12h8"/>'), make: () => ({ type: "bar", metric: "ram_pct", min: 0, max: 100, x: 100, y: 116, width: 120, height: 8, radius: 4, orientation: "horizontal", color_gradient: ["#8FE6F2"], track_color: "#FFFFFF20", smooth: true }) },
+  { label: "Gráfico", icon: svgIcon('<path d="M3 17l5-6 4 3 4-7 5 5"/>'), make: () => ({ type: "sparkline", metric: "cpu_usage", x: 60, y: 90, width: 200, height: 60, seconds: 30, min: 0, max: 100, color_hex: "#8FE6F2", fill_opacity: 0.25, stroke_width: 1.5 }) },
+  { label: "Retângulo", icon: svgIcon('<rect x="4" y="6" width="16" height="12" rx="3"/>'), make: () => shape("rect", { corner_radius: 10, fill: "#8FE6F233", stroke: "#8FE6F2", stroke_width: 1.5 }) },
+  { label: "Elipse", icon: svgIcon('<ellipse cx="12" cy="12" rx="8" ry="6"/>'), make: () => shape("ellipse", { fill_gradient: ["#8FE6F2", "#2B6F7C"], gradient_type: "radial" }) },
+  { label: "Polígono", icon: svgIcon('<path d="M12 3l8 6-3 10H7L4 9z"/>'), make: () => shape("regular", { sides: 6, fill: "#8FE6F233", stroke: "#8FE6F2", stroke_width: 2 }) },
+  { label: "Estrela", icon: svgIcon('<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'), make: () => shape("star", { sides: 5, inner_ratio: 0.45, fill: "#8FE6F2" }) },
+  { label: "Livre", icon: svgIcon('<path d="M4 18l3-11 6 4 3-6 4 13z"/>'), make: () => shape("polygon", { points: [[0, 1], [0.15, 0.2], [0.45, 0.55], [0.7, 0], [1, 1]], fill_gradient: ["#8FE6F288", "#8FE6F211"], gradient_angle: 90, stroke: "#8FE6F2", stroke_width: 1.5 }) },
   { label: "Linha", icon: svgIcon('<path d="M4 18L20 6"/>'), make: () => shape("line", { points: [[0, 0.5], [1, 0.5]], height: 10, stroke: "#FFFFFF66", stroke_width: 2 }) },
   { label: "Imagem", icon: svgIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-8 7"/>'), make: null, action: () => addImage() },
   { label: "Painel", icon: svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>'), make: () => ({ type: "rect", x: 10, y: 10, width: 140, height: 80, radius: 10, color_hex: "#00000088" }) },
   { label: "Capa", icon: svgIcon('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3"/>'), make: () => ({ type: "album_art", x: 14, y: 16, width: 104, height: 104, radius: 10, opacity: 1, placeholder: "#FFFFFF14", glow: "#000000B0", glow_radius: 7 }) },
   { label: "Letra", icon: svgIcon('<path d="M4 7h10M4 12h16M4 17h8"/>'), make: () => ({ type: "lyrics", x: 12, y: 132, width: 296, height: 100, size: 16, size_other: 12.5, color_hex: "#FFFFFF", color_dim: "#FFFFFF8C", lines: 3, line_gap: 7, align: "center", empty_text: "♪", font: "seguisb.ttf" }) },
-  { label: "Núcleos", icon: svgIcon('<path d="M5 20V12M9 20V6M13 20V14M17 20V9M21 20V4"/>'), make: () => ({ type: "cores", x: 40, y: 140, width: 240, height: 60, columns: 0, gap: 2, orientation: "vertical", radius: 2, color_gradient: ["#22D3EE", "#8B6CFF", "#FF4FD8"], track_color: "#FFFFFF14" }) },
-  { label: "Floco", icon: svgIcon('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'), make: () => shape("line", { x: 110, y: 70, width: 100, height: 100, points: [[0.5, 0.5], [0.5, 0.05]], paths: [[[0.37, 0.11], [0.5, 0.24], [0.63, 0.11]], [[0.41, 0.28], [0.5, 0.37], [0.59, 0.28]]], repeat: 6, stroke: "#38E1F0", stroke_width: 6, glow: "#38E1F0", glow_radius: 7 }) },
-  { label: "Mandala", icon: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2c3 3 3 7 0 7s-3-4 0-7zM12 22c3-3 3-7 0-7s-3 4 0 7z"/>'), make: () => shape("ellipse", { x: 130, y: 60, width: 60, height: 120, repeat: 8, fill_gradient: ["#FF4FD855", "#8B6CFF11"], gradient_type: "radial", stroke: "#FF4FD8", stroke_width: 1, animation: "spin", animation_speed: 0.15 }) },
+  { label: "Núcleos", icon: svgIcon('<path d="M5 20V12M9 20V6M13 20V14M17 20V9M21 20V4"/>'), make: () => ({ type: "cores", x: 40, y: 140, width: 240, height: 60, columns: 0, gap: 2, orientation: "vertical", radius: 2, color_gradient: ["#8FE6F2"], track_color: "#FFFFFF14" }) },
+  { label: "Floco", icon: svgIcon('<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>'), make: () => shape("line", { x: 110, y: 70, width: 100, height: 100, points: [[0.5, 0.5], [0.5, 0.05]], paths: [[[0.37, 0.11], [0.5, 0.24], [0.63, 0.11]], [[0.41, 0.28], [0.5, 0.37], [0.59, 0.28]]], repeat: 6, stroke: "#8FE6F2", stroke_width: 6, glow: "#8FE6F2", glow_radius: 7 }) },
+  { label: "Gota", icon: svgIcon('<path d="M12 3c2.5 4.7 6 8.2 6 12a6 6 0 0 1-12 0c0-3.8 3.5-7.3 6-12z"/>'), make: () => shape("polygon", { x: 119, y: 53, width: 82, height: 133, points: clone(DROP), fill: "#8FE6F2" }) },
+  { label: "Mandala", icon: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2c3 3 3 7 0 7s-3-4 0-7zM12 22c3-3 3-7 0-7s-3 4 0 7z"/>'), make: () => shape("ellipse", { x: 130, y: 60, width: 60, height: 120, repeat: 8, fill_gradient: ["#8FE6F255", "#8FE6F211"], gradient_type: "radial", stroke: "#8FE6F2", stroke_width: 1, animation: "spin", animation_speed: 0.15 }) },
 ];
+
+const ICONS = { text: 0, radial_gauge: 1, bar: 2, sparkline: 3, image: 10, rect: 11, album_art: 12, lyrics: 13, cores: 14 };
+const SHAPE_ICONS = { rect: 4, ellipse: 5, regular: 6, star: 7, polygon: 8, line: 9 };
+const layerIcon = (l) => PALETTE[l.type === "shape" ? SHAPE_ICONS[l.kind] ?? 6 : ICONS[l.type] ?? 0].icon;
+/** Como o catálogo de "Adicionar item" agrupa as ferramentas (índices de PALETTE). */
+const CATALOG = [["Informações", [0, 1, 2, 3, 14]], ["Música", [12, 13]], ["Imagem e formas", [10, 11, 4, 5, 6, 7, 8, 9, 15, 16, 17]]];
+const UI = {
+  eye: svgIcon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: svgIcon('<path d="M4 4l16 16M9.5 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6 7.5A17 17 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/>'),
+  lock: svgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  unlock: svgIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'),
+  centerH: svgIcon('<path d="M12 3v18"/><rect x="5" y="8" width="14" height="8" rx="1.5"/>'),
+  centerV: svgIcon('<path d="M3 12h18"/><rect x="8" y="5" width="8" height="14" rx="1.5"/>'),
+  front: svgIcon('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  back: svgIcon('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  copy: svgIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  trash: svgIcon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  more: svgIcon('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'),
+};
 
 function shape(kind, extra) {
   return Object.assign({
@@ -104,46 +123,52 @@ function shape(kind, extra) {
   }, extra);
 }
 
+/** Gota da marca, em proporção da caixa. */
+const DROP = [[0.5, 0], [0.5651, 0.07294], [0.6327, 0.1443], [0.7007, 0.2144], [0.7668, 0.2835], [0.8288, 0.3518], [0.8846, 0.4197], [0.9317, 0.4875], [0.9682, 0.5553], [0.9917, 0.6235], [1, 0.6924], [0.9924, 0.7458], [0.9698, 0.7976], [0.933, 0.8462], [0.883, 0.8901], [0.8214, 0.928], [0.75, 0.9588], [0.671, 0.9815], [0.5868, 0.9953], [0.5, 1], [0.4132, 0.9953], [0.329, 0.9815], [0.25, 0.9588], [0.1786, 0.928], [0.117, 0.8901], [0.06699, 0.8462], [0.03015, 0.7976], [0.007596, 0.7458], [0, 0.6924], [0.008323, 0.6235], [0.03182, 0.5553], [0.06826, 0.4875], [0.1154, 0.4197], [0.1712, 0.3518], [0.2332, 0.2835], [0.2993, 0.2144], [0.3673, 0.1443], [0.4349, 0.07294]];
+const ICE = "#8FE6F2", INK = "#EEF5F6", MUTED = "#8FA0A5", TRACK = "#FFFFFF20";
+const txt = (text, x, y, size, o = {}) => ({ type: "text", text, font: "seguisb.ttf", size, x, y, color_hex: INK, ...o });
+const LIGHT = "segoeuisl.ttf";
+/** Laranja e vermelho só quando esquenta. */
+const heat = (m) => [{ when: `${m} >= 85`, color: "#FF6B5E" }, { when: `${m} >= 75`, color: "#FFC46B" }];
+const gaugePreset = (name, m, x) => [
+  { type: "radial_gauge", metric: `${m}_usage`, min: 0, max: 100, center_x: x, center_y: 120, radius: 62, start_angle: 0, end_angle: 360, stroke_width: 9, color_gradient: [ICE], track_color: TRACK, rounded_caps: true, smooth: true },
+  txt(name, x, 82, 15, { align: "center", color_hex: MUTED }),
+  txt(`{${m}_temp:.0}°`, x + 3, 121, 46, { align: "center", valign: "middle", font: LIGHT, color_rules: heat(`${m}_temp`) }),
+  txt(`{${m}_usage:.0}%`, x, 145, 16, { align: "center" }),
+];
 const PRESETS = [
-  { name: "Player completo", desc: "capa + tempo + letra", layers: () => [
-    { type: "album_art", x: 14, y: 16, width: 104, height: 104, radius: 10, opacity: 1, placeholder: "#FFFFFF14", glow: "#000000B0", glow_radius: 7, visible_if: "media_active == 1" },
-    { type: "text", text: "{media_title}", font: "seguisb.ttf", size: 18, x: 130, y: 18, max_width: 178, color_hex: "#FFFFFF", animation: "marquee", animation_speed: 0.7, visible_if: "media_active == 1" },
-    { type: "text", text: "{media_artist}", font: "segoeui.ttf", size: 13, x: 130, y: 45, max_width: 178, color_hex: "$album_light", visible_if: "media_active == 1" },
-    { type: "text", text: "{media_position_str}", font: "segoeui.ttf", size: 11, x: 130, y: 93, color_hex: "#FFFFFFCC", visible_if: "media_active == 1" },
-    { type: "text", text: "{media_duration_str}", font: "segoeui.ttf", size: 11, x: 308, y: 93, align: "right", color_hex: "#FFFFFF88", visible_if: "media_active == 1" },
-    { type: "bar", metric: "media_progress", min: 0, max: 100, x: 130, y: 112, width: 178, height: 4, radius: 2, color_hex: "$album_vibrant", color_gradient: [], track_color: "#FFFFFF26", smooth: true, visible_if: "media_active == 1" },
-    { type: "lyrics", x: 12, y: 132, width: 296, height: 100, size: 16, size_other: 12.5, color_hex: "#FFFFFF", color_dim: "#FFFFFF8C", lines: 3, line_gap: 7, align: "center", empty_text: "♪", font: "seguisb.ttf", visible_if: "media_active == 1" },
-  ]},
+  { name: "Player completo", desc: "capa + tempo + letra", layers: () => {
+    const v = { visible_if: "media_active == 1" };
+    return [
+      { type: "album_art", x: 14, y: 14, width: 108, height: 108, radius: 12, opacity: 1, placeholder: "#FFFFFF14", ...v },
+      txt("{media_title}", 136, 14, 21, { max_width: 172, animation: "marquee", animation_speed: 0.6, ...v }),
+      txt("{media_artist}", 136, 44, 16, { max_width: 172, color_hex: "$album_light", ...v }),
+      txt("{media_position_str}", 136, 85, 14, v),
+      txt("{media_duration_str}", 308, 85, 14, { align: "right", color_hex: "#FFFFFFA6", ...v }),
+      { type: "bar", metric: "media_progress", min: 0, max: 100, x: 136, y: 110, width: 172, height: 6, radius: 3, color_hex: INK, color_gradient: [], track_color: "#FFFFFF33", smooth: true, ...v },
+      { type: "lyrics", x: 12, y: 132, width: 296, height: 102, size: 19, size_other: 14, color_hex: "#FFFFFF", color_dim: "#FFFFFF99", lines: 3, line_gap: 8, align: "center", empty_text: "", font: "seguisb.ttf", ...v },
+    ];
+  } },
   { name: "Relógio", desc: "hora + data", layers: () => [
-    { type: "text", text: "{time:%H:%M}", font: "segoeuil.ttf", size: 64, x: 160, y: 96, align: "center", valign: "middle", color_hex: "#FFFFFF" },
-    { type: "text", text: "{date:%d/%m/%Y}", font: "segoeui.ttf", size: 14, x: 160, y: 140, align: "center", valign: "middle", color_hex: "#9AA4B8" },
-  ]},
-  { name: "Processador", desc: "medidor + temperatura", layers: () => [
-    { type: "rect", x: 16, y: 40, width: 128, height: 160, radius: 14, color_hex: "#0B0B14CC" },
-    PALETTE[1].make(),
-    { type: "text", text: "{cpu_temp}°", font: "bahnschrift.ttf", size: 30, x: 80, y: 116, align: "center", valign: "middle", color_hex: "#FFFFFF" },
-    { type: "text", text: "CPU {cpu_usage:.0}%", font: "bahnschrift.ttf", size: 12, x: 80, y: 176, align: "center", valign: "middle", color_hex: "#8B8BA6" },
-  ].map((l, i) => i === 1 ? Object.assign(l, { center_x: 80, center_y: 116, radius: 46, metric: "cpu_temp", min: 30, max: 95 }) : l) },
-  { name: "Placa de vídeo", desc: "medidor + temperatura", layers: () => [
-    { type: "rect", x: 176, y: 40, width: 128, height: 160, radius: 14, color_hex: "#0B0B14CC" },
-    Object.assign(PALETTE[1].make(), { center_x: 240, center_y: 116, radius: 46, metric: "gpu_temp", min: 30, max: 90, color_gradient: ["#34D399", "#FBBF24", "#F87171"] }),
-    { type: "text", text: "{gpu_temp}°", font: "bahnschrift.ttf", size: 30, x: 240, y: 116, align: "center", valign: "middle", color_hex: "#FFFFFF" },
-    { type: "text", text: "GPU {gpu_usage:.0}%", font: "bahnschrift.ttf", size: 12, x: 240, y: 176, align: "center", valign: "middle", color_hex: "#8B8BA6" },
-  ]},
-  { name: "Rede", desc: "↓↑ + gráfico", layers: () => [
-    { type: "sparkline", metric: "net_down_kb", x: 16, y: 170, width: 288, height: 56, seconds: 60, min: 0, color_hex: "#6EC1FF", fill_opacity: 0.25, stroke_width: 1.5 },
-    { type: "text", text: "↓ {net_down}", font: "segoeui.ttf", size: 14, x: 16, y: 150, color_hex: "#6EC1FF" },
-    { type: "text", text: "↑ {net_up}", font: "segoeui.ttf", size: 14, x: 304, y: 150, align: "right", color_hex: "#FFB36E" },
-  ]},
+    txt("{time:%H:%M}", 160, 96, 108, { align: "center", valign: "middle", font: "segoeuil.ttf" }),
+    txt("{weekday}, {date:%d/%m}", 160, 152, 18, { align: "center", color_hex: MUTED }),
+  ] },
+  { name: "Processador", desc: "anel + temperatura", layers: () => gaugePreset("CPU", "cpu", 85) },
+  { name: "Placa de vídeo", desc: "anel + temperatura", layers: () => gaugePreset("GPU", "gpu", 235) },
+  { name: "Rede", desc: "velocidade + gráfico", layers: () => [
+    txt("Download", 14, 140, 14, { color_hex: MUTED }), txt("{net_down}", 14, 156, 20),
+    txt("Upload", 306, 140, 14, { align: "right", color_hex: MUTED }), txt("{net_up}", 306, 156, 20, { align: "right" }),
+    { type: "sparkline", metric: "net_down_kb", x: 14, y: 186, width: 292, height: 44, seconds: 60, min: 0, color_hex: ICE, fill_opacity: 0.18, stroke_width: 2 },
+  ] },
   { name: "Música", desc: "título + artista", layers: () => [
-    { type: "text", text: "{media_icon}  {media_title}", font: "segoeui.ttf", size: 16, x: 16, y: 200, max_width: 288, color_hex: "#FFFFFF" },
-    { type: "text", text: "{media_artist}", font: "segoeui.ttf", size: 12, x: 16, y: 220, max_width: 288, color_hex: "#8B8BA6" },
-  ]},
-  { name: "Medidor líquido", desc: "forma que enche", layers: () => [
-    shape("regular", { sides: 6, x: 110, y: 70, width: 100, height: 100, rotation: 30, fill: "#FFFFFF10", stroke: "#22D3EE", stroke_width: 2 }),
-    shape("regular", { sides: 6, x: 110, y: 70, width: 100, height: 100, rotation: 30, fill_gradient: ["#22D3EE", "#8B6CFF"], gradient_angle: 90, metric: "cpu_usage", opacity: 0.9 }),
-    { type: "text", text: "{cpu_usage:.0}%", font: "bahnschrift.ttf", size: 22, x: 160, y: 120, align: "center", valign: "middle", color_hex: "#FFFFFF", shadow: "#000000AA" },
-  ]},
+    txt("{media_title}", 14, 190, 20, { max_width: 292 }),
+    txt("{media_artist}", 14, 214, 15, { max_width: 292, color_hex: ICE }),
+  ] },
+  { name: "Gota", desc: "enche conforme o uso", layers: () => {
+    const drop = (o) => shape("polygon", { x: 119, y: 20, width: 82, height: 133, points: clone(DROP), ...o });
+    return [drop({ fill: "#FFFFFF18" }), drop({ fill: ICE, metric: "cpu_usage" }), drop({ fill: "#00000000", stroke: ICE, stroke_width: 2 }),
+      txt("CPU {cpu_usage:.0}%", 160, 164, 22, { align: "center" })];
+  } },
 ];
 
 // ───────────────────────── Utilitários ─────────────────────────
@@ -155,11 +180,55 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 function toast(msg, isErr = false) {
   const t = $("#toast");
   // Um diálogo aberto cobre o resto da página: o aviso precisa estar dentro dele.
-  ([...document.querySelectorAll("dialog[open]")].pop() || $("#stageWrap")).appendChild(t);
+  ([...document.querySelectorAll("dialog[open]")].pop() || document.body).appendChild(t);
   t.textContent = msg;
   t.className = "toast show" + (isErr ? " err" : "");
   clearTimeout(toast._t);
   toast._t = setTimeout(() => (t.className = "toast" + (isErr ? " err" : "")), isErr ? 4200 : 1800);
+}
+
+/** Menu suspenso. `anchor`: elemento ou evento do mouse. `items`: [rótulo, ação, { key, danger }]. */
+function menu(anchor, items) {
+  const m = $("#menu");
+  m._from = document.activeElement;
+  m.replaceChildren(...items.filter(Boolean).map(([label, fn, { key = "", danger = false } = {}]) => {
+    const b = document.createElement("button");
+    b.setAttribute("role", "menuitem");
+    b.className = danger ? "danger" : "";
+    b.innerHTML = `<span>${esc(label)}</span><kbd>${key}</kbd>`;
+    b.onclick = () => { closeMenu(); fn(); };
+    return b;
+  }));
+  m.classList.remove("hidden");
+  const a = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.clientX, right: anchor.clientX, bottom: anchor.clientY, top: anchor.clientY };
+  const { width, height } = m.getBoundingClientRect();
+  m.style.left = `${clamp(anchor instanceof Element ? a.right - width : a.left, 6, innerWidth - width - 6)}px`;
+  m.style.top = `${a.bottom + 4 + height > innerHeight ? Math.max(6, a.top - height - 4) : a.bottom + 4}px`;
+  m.firstChild?.focus();
+}
+function closeMenu() {
+  const m = $("#menu");
+  if (m.classList.contains("hidden")) return;
+  m.classList.add("hidden");
+  m._from?.focus?.();
+}
+window.addEventListener("pointerdown", (e) => { if (!$("#menu").contains(e.target)) closeMenu(); }, true);
+window.addEventListener("resize", closeMenu);
+$("#menu").onkeydown = (e) => {
+  const list = [...$("#menu").children], i = list.indexOf(document.activeElement);
+  if (e.key === "Escape" || e.key === "Tab") closeMenu();
+  else if (e.key === "ArrowDown") list[(i + 1) % list.length].focus();
+  else if (e.key === "ArrowUp") list[(i - 1 + list.length) % list.length].focus();
+  else return;
+  e.preventDefault(); e.stopPropagation();
+};
+
+/** Refaz um painel sem perder o foco do teclado. */
+function keepFocus(root, fn) {
+  const all = () => [...root.querySelectorAll("button, input, select, textarea, summary")];
+  const i = all().indexOf(document.activeElement);
+  fn();
+  if (i >= 0) all()[i]?.focus({ preventScroll: true });
 }
 
 function ask(title, value = "") {
@@ -168,7 +237,9 @@ function ask(title, value = "") {
   const inp = $("#dlgInput");
   inp.value = value;
   return new Promise((res) => {
+    dlg.returnValue = "";
     dlg.onclose = () => res(dlg.returnValue === "ok" ? inp.value.trim() : null);
+    $("#dlgCancel").onclick = () => dlg.close("");
     dlg.showModal();
     inp.select();
   });
@@ -201,6 +272,13 @@ async function leaveTheme() {
   return false;
 }
 
+/** "{time:%H:%M}" → "Hora". */
+function tokenName(code) {
+  const exact = SNIPPETS.find(([, c]) => c === code);
+  const m = /^\{\s*(\w+)\s*(:[^}]*)?\}$/.exec(code);
+  return (exact ? exact[0] : m && (SNIPPET_NAME[m[1]] || METRIC_NAME[m[1]]?.split(": ")[1] || (S.info?.numeric_keys?.includes(m[1]) && m[1]))) || "Fórmula";
+}
+
 function layerName(l) {
   switch (l.type) {
     case "text": {
@@ -209,14 +287,14 @@ function layerName(l) {
         .replace(/\{[^}]*\}/g, "Fórmula").replace(/\s*\([^)]*\)|[°%]/g, "");
       return t.length > 34 ? t.slice(0, 34) + "…" : t;
     }
-    case "radial_gauge": return `Medidor · ${metricName(l.metric)}`;
-    case "bar": return `Barra · ${metricName(l.metric)}`;
-    case "sparkline": return `Gráfico · ${metricName(l.metric)}`;
-    case "image": return `Imagem · ${l.path}`;
+    case "radial_gauge": return METRIC_NAME[l.metric] || "Medidor";
+    case "bar": return METRIC_NAME[l.metric] || "Barra";
+    case "sparkline": return METRIC_NAME[l.metric] || "Gráfico";
+    case "image": return l.path || "Imagem";
     case "rect": return "Painel";
-    case "cores": return "Núcleos da CPU";
+    case "cores": return "Núcleos do processador";
     case "album_art": return "Capa do álbum";
-    case "lyrics": return "Letra sincronizada";
+    case "lyrics": return "Letra da música";
     case "shape": {
       const n = { rect: "Retângulo", ellipse: "Elipse", regular: `Polígono ${l.sides}`, star: "Estrela", polygon: "Forma livre", line: "Linha" }[l.kind] || l.kind;
       return l.metric ? `${n} · ${METRIC_NAME[l.metric] || "Fórmula"}` : n;
@@ -245,8 +323,17 @@ function moveLayer(l, dx, dy) {
   else { l.x = round(l.x + dx); l.y = round(l.y + dy); }
 }
 
+/** Índices selecionados; o primeiro é o principal. */
+const picked = () => (S.doc && S.sel >= 0 ? [S.sel, ...S.extra] : []);
+/** Caixa que envolve várias camadas. */
+function groupBox(idx) {
+  const b = idx.map(boxOf);
+  const x = Math.min(...b.map((v) => v[0])), y = Math.min(...b.map((v) => v[1]));
+  return [x, y, Math.max(...b.map((v) => v[0] + v[2])) - x, Math.max(...b.map((v) => v[1] + v[3])) - y];
+}
+
 // ───────────────────────── Histórico ─────────────────────────
-function snapshot() { return JSON.stringify({ doc: S.doc, sel: S.sel }); }
+function snapshot() { return JSON.stringify({ doc: S.doc, sel: S.sel, extra: S.extra }); }
 function commit() {
   S.undo.push(S._before ?? snapshot());
   if (S.undo.length > 200) S.undo.shift();
@@ -264,7 +351,7 @@ function change(fn, { history = true } = {}) {
 }
 function restore(snap) {
   const o = JSON.parse(snap);
-  S.doc = o.doc; S.sel = o.sel;
+  S.doc = o.doc; S.sel = o.sel; S.extra = o.extra || [];
   S.docVersion++;
   markDirty();
   refreshPanels();
@@ -276,21 +363,35 @@ function undo() { if (!S.undo.length) return; S.redo.push(snapshot()); restore(S
 function redo() { if (!S.redo.length) return; S.undo.push(snapshot()); restore(S.redo.pop()); }
 function markDirty(v = true) {
   S.dirty = v;
-  $("#dirtyDot").classList.toggle("on", v);
   $("#btnUndo").disabled = !S.undo.length;
   $("#btnRedo").disabled = !S.redo.length;
+  refreshActions();
+}
+const activeId = () => S.themes.find((t) => t.active)?.id;
+/** Tema que já está no display: um botão só, Salvar. Outro tema: Salvar e Usar no display. */
+function refreshActions() {
+  const splash = S.themeId === "@splash", live = splash || S.themeId === activeId();
+  const b = $("#btnSave");
+  b.disabled = !S.dirty;
+  b.textContent = S.dirty ? "Salvar" : "Salvo";
+  b.classList.toggle("primary", live);
+  $("#btnActivate").classList.toggle("hidden", live);
+  $("#btnActivate").textContent = S.dirty ? "Salvar e usar" : "Usar no display";
 }
 
 // ───────────────────────── Render loop ─────────────────────────
 const ctx2d = $("#screen").getContext("2d");
 const img = ctx2d.createImageData(W, H);
-let frames = 0, fpsT = performance.now(), busy = false, lastErr = "";
+let busy = false, lastErr = "";
 
 async function frame() {
   requestAnimationFrame(frame);
   if (busy || !S.doc) return;
   const now = performance.now();
-  if (now - (frame._last || 0) < 33) return; // ~30 fps
+  // Na tela Temas a prévia ao vivo só vale para o tema do display, e mais devagar.
+  const home = S.view === "themes" && S.themeId === activeId() && !S.dirty;
+  if (S.view !== "editor" && !home) return;
+  if (now - (frame._last || 0) < (home ? 100 : 33)) return;
   frame._last = now;
   busy = true;
   try {
@@ -314,11 +415,10 @@ async function frame() {
     }
     img.data.set(new Uint8Array(buf, o, W * H * 4));
     ctx2d.putImageData(img, 0, 0);
+    if (home && S.view === "themes") { $("#heroScreen").getContext("2d").putImageData(img, 0, 0); return; }
     // Refazer o SVG custa mais que o quadro: só quando algo dele mudou.
-    const sig = [S.sel, S.hover, S.zoom, S.docVersion, S.doc.layers[S.sel] && boxOf(S.sel), S.doc.layers[S.hover] && boxOf(S.hover)].join();
+    const sig = [S.hover, S.zoom, S.docVersion, picked(), picked().filter((i) => S.doc.layers[i]).map(boxOf), S.doc.layers[S.hover] && boxOf(S.hover)].join();
     if (sig !== frame._sig) { frame._sig = sig; drawOverlay(); }
-    frames++;
-    if (now - fpsT > 1000) { $("#stFps").textContent = `${frames} fps`; frames = 0; fpsT = now; }
   } catch (e) {
     console.error(e);
   } finally { busy = false; }
@@ -343,11 +443,17 @@ function drawOverlay() {
     for (let x = 10; x < W; x += 10) el("line", { x1: x, y1: 0, x2: x, y2: H }, g);
     for (let y = 10; y < H; y += 10) el("line", { x1: 0, y1: y, x2: W, y2: y }, g);
   }
-  if (S.hover >= 0 && S.hover !== S.sel && S.doc.layers[S.hover]) {
+  if (S.hover >= 0 && !picked().includes(S.hover) && S.doc.layers[S.hover]) {
     const [x, y, w, h] = boxOf(S.hover);
     el("rect", { x, y, width: w, height: h, class: "hover-box" });
   }
-  const l = S.doc.layers[S.sel];
+  if (S.extra.length) {
+    for (const i of picked()) { const [x, y, width, height] = boxOf(i); el("rect", { x, y, width, height, class: "sel-box" }); }
+    const [x, y, w, h] = groupBox(picked());
+    el("rect", { x: x - 3, y: y - 3, width: w + 6, height: h + 6, class: "group-box" });
+  }
+  if (S.drag?.mode === "marquee") { const [x, y, width, height] = marqueeBox(S.drag); el("rect", { x, y, width, height, class: "marquee" }); }
+  const l = S.extra.length ? null : S.doc.layers[S.sel];
   if (l) {
     const [x, y, w, h] = boxOf(S.sel);
     el("rect", { x, y, width: w, height: h, class: "sel-box" });
@@ -392,8 +498,11 @@ function hitTest(px, py) {
   return -1;
 }
 
+const marqueeBox = (d) => [Math.min(d.start[0], d.cur[0]), Math.min(d.start[1], d.cur[1]), Math.abs(d.cur[0] - d.start[0]), Math.abs(d.cur[1] - d.start[1])];
+
 ov.addEventListener("pointerdown", (ev) => {
-  if (!S.doc) return;
+  if (!S.doc || ev.button !== 0) return;
+  if (document.activeElement !== document.body) document.activeElement?.blur?.();
   try { ov.setPointerCapture(ev.pointerId); } catch {}
   const [px, py] = toCanvas(ev);
   const t = ev.target;
@@ -418,15 +527,35 @@ ov.addEventListener("pointerdown", (ev) => {
     return;
   }
   const i = hitTest(px, py);
-  select(i);
-  if (i >= 0) {
-    beginChange();
-    S.drag = { mode: "move", start: [px, py], orig: clone(S.doc.layers[i]), box: boxOf(i), moved: false };
+  if (i >= 0 && (ev.shiftKey || ev.ctrlKey)) return toggleSelect(i);
+  if (i < 0) {
+    S.drag = { mode: "marquee", start: [px, py], cur: [px, py] };
+    return;
   }
+  if (!picked().includes(i)) select(i);
+  switchTab("props");
+  beginChange();
+  const idx = picked();
+  S.drag = { mode: "move", hit: i, idx, start: [px, py], origs: idx.map((k) => clone(S.doc.layers[k])), box: groupBox(idx), moved: false };
+});
+
+ov.addEventListener("contextmenu", (ev) => {
+  ev.preventDefault();
+  if (!S.doc) return;
+  const i = hitTest(...toCanvas(ev));
+  if (i >= 0 && !picked().includes(i)) select(i);
+  itemMenu(ev, i >= 0);
 });
 
 ov.addEventListener("dblclick", (ev) => {
   const l = S.doc?.layers[S.sel];
+  if (l?.type === "text") {
+    const box = $("#tab-props .rich, #tab-props textarea");
+    box?.focus();
+    if (box) getSelection().selectAllChildren(box);
+    box?.select?.();
+    return;
+  }
   if (!l || l.type !== "shape" || !(l.kind === "polygon" || l.kind === "line")) return;
   const [px, py] = toCanvas(ev);
   // Insere um ponto no segmento mais próximo.
@@ -446,13 +575,13 @@ ov.addEventListener("dblclick", (ev) => {
 ov.addEventListener("pointermove", (ev) => {
   if (!S.doc) return;
   const [px, py] = toCanvas(ev);
-  $("#stCursor").textContent = `x ${Math.round(px)} · y ${Math.round(py)}`;
   const d = S.drag;
   if (!d) {
     const h = hitTest(px, py);
     if (h !== S.hover) { S.hover = h; drawOverlay(); }
     return;
   }
+  if (d.mode === "marquee") { d.cur = [px, py]; drawOverlay(); return; }
   const l = S.doc.layers[S.sel];
   let dx = px - d.start[0], dy = py - d.start[1];
   S.guides = [];
@@ -462,8 +591,7 @@ ov.addEventListener("pointermove", (ev) => {
     d.moved = true;
     if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
     [dx, dy] = snapMove(d.box, dx, dy);
-    Object.assign(l, clone(d.orig));
-    moveLayer(l, dx, dy);
+    d.idx.forEach((k, n) => moveLayer(Object.assign(S.doc.layers[k], clone(d.origs[n])), dx, dy));
   } else if (d.mode === "resize") {
     resizeLayer(l, d, dx, dy, ev.shiftKey);
   } else if (d.mode === "point") {
@@ -474,12 +602,27 @@ ov.addEventListener("pointermove", (ev) => {
 });
 
 ov.addEventListener("pointerup", () => {
-  if (S.drag) {
-    if (S.drag.mode !== "move" || S.drag.moved) commit(); else S._before = null;
-    S.drag = null;
-    S.guides = [];
-    refreshPanels();
+  const d = S.drag;
+  if (!d) return;
+  S.drag = null;
+  S.guides = [];
+  if (d.mode === "marquee") {
+    const [x, y, w, h] = marqueeBox(d);
+    const inside = w + h < 4 ? [] : S.doc.layers.map((_, i) => i).filter((i) => {
+      const l = S.doc.layers[i], [bx, by, bw, bh] = boxOf(i);
+      return !l._hidden && !l._locked && bx >= x && by >= y && bx + bw <= x + w && by + bh <= y + h;
+    });
+    select(inside[0] ?? -1, inside.slice(1));
+    // Clicar no vazio é clicar no fundo.
+    switchTab(inside.length ? "props" : "bg");
+    return;
   }
+  if (d.mode !== "move" || d.moved) commit();
+  else {
+    S._before = null;
+    if (S.extra.length) S.sel = d.hit, S.extra = [];
+  }
+  refreshPanels();
 });
 ov.addEventListener("pointerleave", () => { if (!S.drag && S.hover !== -1) { S.hover = -1; drawOverlay(); } });
 
@@ -490,7 +633,7 @@ function snapMove(box, dx, dy) {
   if (S.snap) {
     const xs = [0, W / 2, W], ys = [0, H / 2, H];
     S.doc.layers.forEach((_, i) => {
-      if (i === S.sel || S.doc.layers[i]._hidden) return;
+      if (picked().includes(i) || S.doc.layers[i]._hidden) return;
       const [bx, by, bw, bh] = boxOf(i);
       xs.push(bx, bx + bw / 2, bx + bw); ys.push(by, by + bh / 2, by + bh);
     });
@@ -544,51 +687,100 @@ function resizeLayer(l, d, dx, dy, keepRatio) {
 
 // ───────────────────────── Teclado ─────────────────────────
 window.addEventListener("keydown", (ev) => {
-  if (document.querySelector("dialog[open]")) return;
-  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-  const ctrl = ev.ctrlKey || ev.metaKey;
-  if (ctrl && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(); return; }
+  if (document.querySelector("dialog[open]") || S.view !== "editor") return;
+  const at = document.activeElement;
+  const typing = at?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(at?.tagName);
+  const ctrl = ev.ctrlKey || ev.metaKey, key = ev.key.toLowerCase();
+  if (ctrl && key === "s") { ev.preventDefault(); at?.blur?.(); save(); return; }
   if (typing) return;
-  if (ctrl && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
-  if (ctrl && ev.key.toLowerCase() === "y") { ev.preventDefault(); redo(); return; }
-  const l = S.doc?.layers[S.sel];
-  if (ctrl && ev.key.toLowerCase() === "c" && l) { S.clipboard = clone(l); toast("Camada copiada"); return; }
-  if (ctrl && ev.key.toLowerCase() === "v" && S.clipboard) { const c = clone(S.clipboard); moveLayer(c, 8, 8); addLayers([c]); return; }
-  if (ctrl && ev.key.toLowerCase() === "d" && l) { ev.preventDefault(); duplicate(); return; }
-  if (!l) return;
+  if (ctrl && key === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if (ctrl && key === "y") { ev.preventDefault(); redo(); return; }
+  if (ctrl && key === "v") { pasteItems(); return; }
+  if (ctrl && key === "a" && S.doc) {
+    ev.preventDefault();
+    const all = S.doc.layers.map((_, i) => i).filter((i) => !S.doc.layers[i]._hidden && !S.doc.layers[i]._locked);
+    select(all[0] ?? -1, all.slice(1));
+    return;
+  }
+  const idx = picked();
+  if (!idx.length) return;
+  if (ctrl && key === "c") { copyItems(); return; }
+  if (ctrl && key === "d") { ev.preventDefault(); duplicate(); return; }
+  if (ev.key === "Escape") { select(-1); return; }
+  if (ev.key === "Delete" || ev.key === "Backspace") { removeItems(); return; }
+  // Nos botões e abas as setas continuam do navegador.
+  if (at && at !== document.body && !$("#layers").contains(at)) return;
   const step = ev.shiftKey ? 10 : 1;
   const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-  if (arrows[ev.key]) { ev.preventDefault(); change(() => moveLayer(l, ...arrows[ev.key])); return; }
-  if (ev.key === "Delete" || ev.key === "Backspace") { removeLayer(S.sel); return; }
+  if (arrows[ev.key]) { ev.preventDefault(); change(() => idx.forEach((i) => moveLayer(S.doc.layers[i], ...arrows[ev.key]))); return; }
+  if (S.extra.length) return;
   if (ev.key === "]") reorder(S.sel, S.sel + 1);
   if (ev.key === "[") reorder(S.sel, S.sel - 1);
-  if (ev.key === "Escape") select(-1);
 });
 
 // ───────────────────────── Camadas ─────────────────────────
-function select(i) {
-  S.sel = i;
+function select(i, extra = []) {
+  S.sel = i; S.extra = extra;
   refreshPanels();
+  $("#layers .sel")?.scrollIntoView({ block: "nearest" });
+}
+function toggleSelect(i) {
+  const p = picked(), n = p.includes(i) ? p.filter((k) => k !== i) : [...p, i];
+  select(n[0] ?? -1, n.slice(1));
 }
 
+/** Entra por cima de tudo e já selecionado, para arrastar o conjunto. */
 function addLayers(list) {
   change(() => {
-    const at = S.sel >= 0 ? S.sel + 1 : S.doc.layers.length;
-    S.doc.layers.splice(at, 0, ...list);
-    S.sel = at + list.length - 1;
+    const at = S.doc.layers.length;
+    S.doc.layers.push(...list);
+    S.sel = at; S.extra = list.slice(1).map((_, k) => at + 1 + k);
   });
+  setAdding(false);
   switchTab("props");
 }
 
-function removeLayer(i) {
-  if (i < 0) return;
-  change(() => { S.doc.layers.splice(i, 1); S.sel = Math.min(i, S.doc.layers.length - 1); });
+const pickedLayers = () => picked().sort((a, b) => a - b).map((i) => clone(S.doc.layers[i]));
+const shifted = (list) => list.map((l) => { moveLayer(l, 8, 8); return l; });
+function copyItems() { S.clipboard = pickedLayers(); toast(S.clipboard.length > 1 ? "Itens copiados" : "Item copiado"); }
+function pasteItems() { if (S.doc && S.clipboard) { S.clipboard = shifted(S.clipboard); addLayers(clone(S.clipboard)); } }
+function duplicate() { addLayers(shifted(pickedLayers())); }
+function removeItems() {
+  const idx = picked();
+  if (!idx.length) return;
+  change(() => { S.doc.layers = S.doc.layers.filter((_, i) => !idx.includes(i)); S.sel = -1; S.extra = []; });
+}
+/** Leva os selecionados para a frente (1) ou para trás (-1) de tudo. */
+function sendTo(dir) {
+  const idx = picked().sort((a, b) => a - b);
+  change(() => {
+    const mine = idx.map((i) => S.doc.layers[i]), rest = S.doc.layers.filter((_, i) => !idx.includes(i));
+    S.doc.layers = dir > 0 ? [...rest, ...mine] : [...mine, ...rest];
+    const at = dir > 0 ? rest.length : 0;
+    S.sel = at; S.extra = mine.slice(1).map((_, k) => at + 1 + k);
+  });
+}
+function center(axis) {
+  const [x, y, w, h] = groupBox(picked());
+  change(() => picked().forEach((i) => moveLayer(S.doc.layers[i], axis === "x" ? (W - w) / 2 - x : 0, axis === "y" ? (H - h) / 2 - y : 0)));
+}
+const ITEM_ACTIONS = [
+  ["Centralizar na horizontal", () => center("x"), {}, "centerH"], ["Centralizar na vertical", () => center("y"), {}, "centerV"],
+  ["Trazer para a frente", () => sendTo(1), {}, "front"], ["Enviar para trás", () => sendTo(-1), {}, "back"],
+  ["Duplicar", duplicate, { key: "Ctrl+D" }, "copy"], ["Remover", removeItems, { key: "Del", danger: true }, "trash"],
+];
+function itemMenu(anchor, onItem) {
+  menu(anchor, onItem
+    ? [["Copiar", copyItems, { key: "Ctrl+C" }], S.clipboard && ["Colar", pasteItems, { key: "Ctrl+V" }], ...ITEM_ACTIONS]
+    : [["Adicionar item", () => setAdding(true)], S.clipboard && ["Colar", pasteItems, { key: "Ctrl+V" }], ["Mudar o fundo", () => switchTab("bg")]]);
 }
 
-function duplicate() {
-  const c = clone(S.doc.layers[S.sel]);
-  moveLayer(c, 8, 8);
-  addLayers([c]);
+/** Alterna o painel esquerdo entre a lista de itens e o catálogo. */
+function setAdding(on) {
+  $("#catalog").classList.toggle("hidden", !on);
+  $("#layersPane").classList.toggle("hidden", on);
+  $("#btnAdd").textContent = on ? "Voltar para os itens" : "Adicionar item";
+  $("#btnAdd").setAttribute("aria-expanded", on);
 }
 
 function reorder(from, to) {
@@ -596,7 +788,7 @@ function reorder(from, to) {
   change(() => {
     const [l] = S.doc.layers.splice(from, 1);
     S.doc.layers.splice(to, 0, l);
-    S.sel = to;
+    S.sel = to; S.extra = [];
   });
 }
 
@@ -609,18 +801,19 @@ function renderLayers() {
   for (let i = S.doc.layers.length - 1; i >= 0; i--) {
     const l = S.doc.layers[i];
     const li = document.createElement("li");
-    li.className = "layer" + (i === S.sel ? " sel" : "") + (l._hidden ? " off" : "");
+    li.className = "layer" + (picked().includes(i) ? " sel" : "") + (l._hidden ? " off" : "");
     li.draggable = true;
-    li.innerHTML = `<span class="ico">${l.type === "shape" ? SHAPE_ICONS[l.kind] || "◆" : ICONS[l.type]}</span>
-      <span class="name">${esc(layerName(l))}</span>
-      <button class="mini ${l._locked ? "on" : ""}" data-act="lock" title="Travar">${l._locked ? "🔒" : "🔓"}</button>
-      <button class="mini ${l._hidden ? "on" : ""}" data-act="eye" title="Ocultar">${l._hidden ? "◌" : "●"}</button>`;
+    const nm = esc(layerName(l));
+    li.innerHTML = `<span class="ico">${layerIcon(l)}</span><span class="name" title="${nm}">${nm}</span>
+      <button class="mini ${l._locked ? "on" : ""}" data-act="lock" title="${l._locked ? "Destravar" : "Travar no lugar"}" aria-label="Travar">${l._locked ? UI.lock : UI.unlock}</button>
+      <button class="mini ${l._hidden ? "on" : ""}" data-act="eye" title="${l._hidden ? "Mostrar" : "Esconder"}" aria-label="Esconder">${l._hidden ? UI.eyeOff : UI.eye}</button>`;
     li.onclick = (e) => {
-      const act = e.target.dataset.act;
+      const act = e.target.closest("[data-act]")?.dataset.act;
       if (act === "eye") change(() => (l._hidden = !l._hidden));
       else if (act === "lock") change(() => (l._locked = !l._locked));
-      else select(i);
+      else { if (e.ctrlKey || e.shiftKey) toggleSelect(i); else select(i); switchTab("props"); }
     };
+    li.oncontextmenu = (e) => { e.preventDefault(); if (!picked().includes(i)) select(i); itemMenu(e, true); };
     li.ondragstart = (e) => e.dataTransfer.setData("text/plain", String(i));
     li.ondragover = (e) => { e.preventDefault(); li.classList.add("drag-over"); };
     li.ondragleave = () => li.classList.remove("drag-over");
@@ -659,7 +852,7 @@ function seg(options, value, onPick) {
 }
 
 /** Cores de exemplo para $album_* no editor (as reais vêm da capa tocando). */
-const ALBUM_PREVIEW = { album: "#38E1F0", album_vibrant: "#38E1F0", album_dominant: "#464C5A", album_dark: "#0E1016", album_light: "#CDD4E0" };
+const ALBUM_PREVIEW = { album: "#8FE6F2", album_vibrant: "#8FE6F2", album_dominant: "#464C5A", album_dark: "#0E1016", album_light: "#CDD4E0" };
 
 function hexToParts(hex) {
   // Referências à paleta ($nome) são resolvidas só para exibição.
@@ -704,14 +897,18 @@ function colorCtl(value, onChange) {
 }
 
 class Form {
-  constructor(root, target, { onLive, onCommit }) {
-    this.root = root; this.t = target; this.onLive = onLive; this.onCommit = onCommit;
+  constructor(root, target, { onLive, onCommit, config = false }) {
+    // `config`: edita os ajustes do aparelho, sem mexer no histórico do tema.
+    this.root = root; this.t = target; this.onLive = onLive; this.onCommit = onCommit; this.config = config;
   }
   /** `adv`: a seção só aparece com as opções avançadas ligadas. */
   section(title, { adv = false } = {}) {
-    const s = document.createElement("div");
+    // Seções secundárias começam fechadas para o painel caber na tela.
+    const fold = !this.config && /^(Posição|Animação|Cor por|Efeitos|Preencher)/.test(title || "");
+    const s = document.createElement(fold ? "details" : "div");
     s.className = "section";
-    if (title) s.innerHTML = `<h4>${title}</h4>`;
+    if (title) s.innerHTML = fold ? `<summary>${title}</summary>` : `<h4>${title}</h4>`;
+    if (fold) { s.open = !!S.folds[title]; s.ontoggle = () => (S.folds[title] = s.open); }
     if (!adv || S.adv) this.root.appendChild(s);
     this.cur = s;
     return this;
@@ -730,9 +927,11 @@ class Form {
     if (scrub) { lb.classList.add("scrub"); scrub(lb); }
     return r;
   }
-  set(key, v, live) {
+  set(key, v, live) { this._edit(() => (this.t[key] = v), live); }
+  _edit(fn, live) {
+    if (this.config) { fn(); (live ? this.onLive : this.onCommit)?.(); return; }
     beginChange();
-    this.t[key] = v;
+    fn();
     S.docVersion++;
     if (live) { this.onLive?.(); return; }
     commit();
@@ -790,7 +989,7 @@ class Form {
   optText(label, key, { placeholder = "" } = {}) {
     const i = document.createElement("input");
     i.value = this.t[key] ?? ""; i.placeholder = placeholder;
-    const apply = (live) => { if (i.value.trim() === "") { beginChange(); delete this.t[key]; S.docVersion++; if (!live) commit(); } else this.set(key, i.value, live); };
+    const apply = (live) => { if (i.value.trim() === "") this._edit(() => delete this.t[key], live); else this.set(key, i.value, live); };
     i.oninput = () => apply(true); i.onchange = () => apply(false);
     this._row(label, i);
     return this;
@@ -801,7 +1000,7 @@ class Form {
     i.type = "number"; i.step = "any"; i.placeholder = placeholder;
     i.value = this.t[key] ?? "";
     const apply = (live) => {
-      if (i.value.trim() === "") { beginChange(); delete this.t[key]; S.docVersion++; if (!live) commit(); }
+      if (i.value.trim() === "") this._edit(() => delete this.t[key], live);
       else if (!isNaN(+i.value)) this.set(key, +i.value, live);
     };
     i.oninput = () => apply(true); i.onchange = () => apply(false);
@@ -813,7 +1012,7 @@ class Form {
     for (const o of options) { const [v, t] = Array.isArray(o) ? o : [o, o]; s.add(new Option(t, v)); }
     s.value = this.t[key] ?? def ?? options[0];
     // Valor vazio remove o campo (mantém o TOML limpo).
-    s.onchange = () => { if (s.value === "") change(() => delete this.t[key]); else this.set(key, s.value, false); };
+    s.onchange = () => { if (s.value === "") this._edit(() => delete this.t[key], false); else this.set(key, s.value, false); };
     this._row(label, s);
     return this;
   }
@@ -824,7 +1023,12 @@ class Form {
     return this;
   }
   check(label, key, def = false) {
-    return this.seg(label, key, [[true, "Sim"], [false, "Não"]], def);
+    const b = document.createElement("button");
+    b.className = "switch"; b.setAttribute("role", "switch"); b.setAttribute("aria-label", label);
+    b.setAttribute("aria-checked", !!(this.t[key] ?? def));
+    b.onclick = () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); this.set(key, v, false); };
+    this._row(label, b).classList.add("sw");
+    return this;
   }
   color(label, key, def = "#FFFFFF") {
     this._row(label, colorCtl(this.t[key] ?? def, (v, live) => this.set(key, v, live)));
@@ -840,7 +1044,7 @@ class Form {
       x.onclick = () => { change(() => delete this.t[key]); };
       box.appendChild(x);
     } else {
-      const b = document.createElement("button"); b.className = "link-btn"; b.textContent = "+ adicionar";
+      const b = document.createElement("button"); b.className = "link-btn"; b.textContent = "Adicionar";
       b.onclick = () => change(() => (this.t[key] = "#000000AA"));
       box.appendChild(b);
     }
@@ -864,7 +1068,7 @@ class Form {
       r.appendChild(x);
       stops.appendChild(r);
     });
-    const add = document.createElement("button"); add.className = "link-btn"; add.textContent = "+ cor";
+    const add = document.createElement("button"); add.className = "link-btn"; add.textContent = "Adicionar cor";
     add.onclick = () => change(() => list.push(list[list.length - 1] || "#FFFFFF"));
     stops.appendChild(add);
     paint();
@@ -943,37 +1147,65 @@ class Form {
     this.cur.appendChild(f);
     return this;
   }
+  /** Fontes pelo nome ("Segoe UI Bold"); as mais usadas vêm primeiro. */
   font(label, key) {
-    const i = document.createElement("input");
-    i.setAttribute("list", "fontList");
-    i.value = this.t[key] ?? ""; i.placeholder = "segoeui.ttf";
-    i.onchange = () => this.set(key, i.value, false);
-    this._row(label, i);
+    const s = document.createElement("select"), cur = this.t[key] ?? "";
+    s.add(new Option("Padrão", ""));
+    const top = /^(segoeui|seguisb|segoeuib|segoeuil|bahnschrift|arial|impact|consola|georgia|comic|DejaVuSans|NotoSans-Regular)\.(ttf|otf)$/i;
+    for (const [g, list] of [["Mais usadas", S.fonts.filter((f) => top.test(f.file))], ["Todas", S.fonts]]) {
+      const og = document.createElement("optgroup"); og.label = g;
+      for (const f of list) og.append(new Option(f.name, f.file));
+      if (list.length) s.add(og);
+    }
+    const hit = S.fonts.find((f) => f.file.toLowerCase() === cur.toLowerCase());
+    if (cur && !hit) s.add(new Option(cur, cur));
+    s.value = hit ? hit.file : cur;
+    s.onchange = () => this.set(key, s.value, false);
+    this._row(label, s);
     return this;
   }
+  /** Texto com dados: `{cpu_temp:.0}` aparece como uma etiqueta "Temp. do processador". */
   template(label, key) {
     const f = document.createElement("div");
     f.className = "field";
     f.innerHTML = `<label>${label}</label>`;
-    const ta = document.createElement("textarea");
-    ta.value = this.t[key] ?? "";
-    ta.rows = 2;
-    ta.oninput = () => this.set(key, ta.value, true);
-    ta.onchange = () => this.set(key, ta.value, false);
-    f.appendChild(ta);
+    const box = document.createElement(S.adv ? "textarea" : "div");
+    let read, insert;
+    if (S.adv) {
+      box.value = this.t[key] ?? ""; box.rows = 2;
+      read = () => box.value;
+      insert = (p) => { const a = box.selectionStart ?? box.value.length; box.setRangeText(p, a, box.selectionEnd ?? a, "end"); };
+    } else {
+      box.className = "rich"; box.contentEditable = "plaintext-only"; box.spellcheck = false;
+      box.setAttribute("role", "textbox"); box.setAttribute("aria-label", "Texto");
+      const token = (code) => { const t = document.createElement("span"); t.className = "token"; t.contentEditable = "false"; t.dataset.code = code; t.textContent = tokenName(code); return t; };
+      for (const part of (this.t[key] ?? "").split(/(\{[^}]*\})/)) if (part) box.append(/^\{.*\}$/.test(part) ? token(part) : part);
+      // O cursor precisa de um texto depois da última etiqueta.
+      const tail = () => { if (box.lastChild?.dataset) box.append("\u200b"); };
+      tail();
+      read = () => [...box.childNodes].map((n) => n.dataset?.code ?? (n.nodeName === "BR" ? "" : n.textContent)).join("").replace(/\u200b/g, "").replace(/\u00a0/g, " ");
+      insert = (p) => {
+        const sel = getSelection();
+        if (!sel.rangeCount || !box.contains(sel.anchorNode)) { sel.selectAllChildren(box); sel.collapseToEnd(); }
+        const r = sel.getRangeAt(0), t = token(p);
+        r.deleteContents(); r.insertNode(t); tail();
+        r.setStartAfter(t); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+      };
+    }
+    let last = read();
+    box.oninput = () => this.set(key, read(), true);
+    // contenteditable não tem "change": o histórico fecha ao sair do campo.
+    box.onblur = () => { const v = read(); if (v !== last) { last = v; this.set(key, v, false); } };
+    f.appendChild(box);
     const chips = document.createElement("div");
     chips.className = "chips";
     const all = !S.adv ? [] : ["{media_position_str}", "{media_duration_str}", "{lyrics_line}", "{time:%H:%M:%S}", "{time:%H:%M}", "{date:%d/%m/%Y}", "{weekday}", "{cpu_temp*1.8+32:.0}", "{ram_used_gb/ram_total_gb*100:.0}", "{max(cpu_temp, gpu_temp)}",
       ...(S.info?.numeric_keys || []).map((k) => `{${k}:.0}`), ...(S.info?.text_keys || []).map((k) => `{${k}}`)];
     for (const [name, p] of [...SNIPPETS, ...all.map((p) => [p, p])]) {
-      const c = document.createElement("span");
-      c.className = "chip"; c.textContent = name; c.title = `Inserir ${p}`;
-      c.onclick = () => {
-        const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
-        ta.value = ta.value.slice(0, a) + p + ta.value.slice(b);
-        ta.focus(); ta.selectionStart = ta.selectionEnd = a + p.length;
-        this.set(key, ta.value, false);
-      };
+      const c = document.createElement("button");
+      c.className = "chip"; c.textContent = name; c.title = S.adv ? `Inserir ${p}` : `Mostrar aqui: ${name}`;
+      c.onpointerdown = (e) => e.preventDefault(); // mantém o cursor no texto
+      c.onclick = () => { box.focus(); insert(p); this.set(key, read(), true); };
       chips.appendChild(c);
     }
     f.appendChild(chips);
@@ -988,63 +1220,74 @@ function renderProps() {
   const root = $("#tab-props");
   root.innerHTML = "";
   const l = S.doc?.layers[S.sel];
-  if (!l) {
-    root.innerHTML = `<div class="empty">Clique em um item da tela para editá-lo,<br>ou adicione um novo pela esquerda.<br><br>
-      <b>Atalhos</b><br>Setas move · Shift+setas 10px<br>Ctrl+D duplica · Del remove<br>[ ] ordem · Ctrl+Z/Y desfaz</div>`;
+  if (!l || S.extra.length) {
+    const many = picked().length;
+    root.innerHTML = many
+      ? `<div class="empty"><p>${many} itens selecionados. Arraste para mover todos juntos, ou clique em um deles para editar só ele.</p></div>`
+      : `<div class="empty"><p>Clique em um item da tela para mudar o texto, as cores e o tamanho.</p></div>`;
+    const box = $(".empty", root);
+    const add = (label, fn, danger) => { const b = document.createElement("button"); b.className = "btn" + (danger ? " danger" : ""); b.textContent = label; b.onclick = fn; box.appendChild(b); };
+    if (many) for (const [label, fn, o] of ITEM_ACTIONS) add(label, fn, o.danger);
+    else {
+      add("Adicionar item", () => setAdding(true));
+      add("Mudar o fundo e as cores", () => switchTab("bg"));
+      box.insertAdjacentHTML("beforeend", `<dl class="keys"><dt>Setas</dt><dd>movem o item (com Shift, 10 em 10)</dd><dt>Shift+clique</dt><dd>seleciona vários</dd><dt>Botão direito</dt><dd>mostra as ações do item</dd>
+        <dt>Ctrl+D</dt><dd>duplica</dd><dt>Del</dt><dd>remove</dd><dt>Ctrl+Z / Ctrl+Y</dt><dd>desfaz e refaz</dd></dl>`);
+    }
     return;
   }
   const f = new Form(root, l, {});
-  const geo = () => f.grid2(() => { f.num("X", "x"); f.num("Y", "y"); f.num("L", "width", { min: 1 }); f.num("A", "height", { min: 1 }); });
+  const geo = () => f.grid2(() => { f.num("X", "x"); f.num("Y", "y"); f.num("Larg.", "width", { min: 1 }); f.num("Alt.", "height", { min: 1 }); });
 
   switch (l.type) {
     case "text":
-      f.section("Conteúdo").template("Texto (clique abaixo para inserir um dado)", "text");
-      f.section("Tipografia").font("Fonte", "font").num("Tamanho", "size", { min: 4, max: 300, step: 0.5 })
+      f.section("Texto").template("Escreva aqui, ou clique em um dado para inserir", "text");
+      f.section("Aparência").font("Fonte", "font").num("Tamanho", "size", { min: 4, max: 300, step: 0.5 })
         .num("Espaçamento", "letter_spacing", { step: 0.1 }).color("Cor", "color_hex").optColor("Sombra", "shadow")
         .range("Opacidade", "opacity", { def: 1 }).check("Maiúsculas", "uppercase", false);
-      f.section("Efeitos de texto", { adv: true }).optColor("Contorno", "outline").num("Esp. contorno", "outline_width", { min: 0, max: 6, step: 0.5, def: 1 })
+      f.section("Efeitos de texto", { adv: true }).optColor("Contorno", "outline").num("Espessura", "outline_width", { min: 0, max: 6, step: 0.5, def: 1 })
         .gradient("Degradê vertical (opcional)", "gradient", { allowEmpty: true });
       f.section("Posição").grid2(() => { f.num("X", "x"); f.num("Y", "y"); })
         .seg("Alinhar", "align", [["left", "Esq."], ["center", "Centro"], ["right", "Dir."]], "left")
-        .seg("Âncora Y", "valign", [["top", "Topo"], ["middle", "Meio"], ["bottom", "Base"]], "top")
-        .optNum("Larg. máx.", "max_width", { placeholder: "sem limite" });
+        .seg("Na vertical", "valign", [["top", "Topo"], ["middle", "Meio"], ["bottom", "Base"]], "top")
+        .optNum("Largura máx.", "max_width", { placeholder: "sem limite" });
       break;
     case "radial_gauge":
-      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
+      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("De", "min"); f.num("Até", "max"); }).check("Movimento suave", "smooth", true);
       f.section("Posição e tamanho").grid2(() => { f.num("X", "center_x"); f.num("Y", "center_y"); })
         .num("Raio", "radius", { min: 2 }).num("Espessura", "stroke_width", { min: 1, step: 0.5 })
-        .num("Ângulo ini.", "start_angle").num("Ângulo fim", "end_angle").check("Pontas red.", "rounded_caps", true);
+        .num("Início (°)", "start_angle").num("Fim (°)", "end_angle").check("Pontas arredondadas", "rounded_caps", true);
       f.section("Cores").gradient("Degradê", "color_gradient")
-        .seg("Modo", "color_mode", [["arc", "Ao longo"], ["value", "Pelo valor"]], "arc").color("Trilho", "track_color", "#FFFFFF22");
+        .seg("Modo", "color_mode", [["arc", "Ao longo"], ["value", "Pelo valor"]], "arc").color("Parte vazia", "track_color", "#FFFFFF22");
       break;
     case "bar":
-      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).check("Suavizar", "smooth", true);
+      f.section("Dados").metric("Mostrar", "metric").grid2(() => { f.num("De", "min"); f.num("Até", "max"); }).check("Movimento suave", "smooth", true);
       f.section("Posição e tamanho"); geo();
       f.seg("Direção", "orientation", [["horizontal", "Horizontal"], ["vertical", "Vertical"]], "horizontal").num("Cantos", "radius", { min: 0 });
-      f.section("Cores").gradient("Degradê", "color_gradient").color("Trilho", "track_color", "#FFFFFF22");
+      f.section("Cores").gradient("Degradê", "color_gradient").color("Parte vazia", "track_color", "#FFFFFF22");
       break;
     case "sparkline":
       f.section("Dados").select("Mostrar", "metric", (S.info?.history_keys || []).map((k) => [k, metricName(k)])).num("Segundos", "seconds", { min: 2, max: 120 })
         .optNum("Mín", "min").optNum("Máx", "max");
       f.section("Posição e tamanho"); geo();
-      f.section("Estilo").color("Cor", "color_hex").num("Espessura", "stroke_width", { min: 0.5, step: 0.1 }).range("Preench.", "fill_opacity", { def: 0.25 });
+      f.section("Estilo").color("Cor", "color_hex").num("Espessura", "stroke_width", { min: 0.5, step: 0.1 }).range("Preenchimento", "fill_opacity", { def: 0.25 });
       break;
     case "image":
-      f.section("Imagem").text("Arquivo", "path").grid2(() => { f.num("X", "x"); f.num("Y", "y"); f.num("L", "width", { min: 1 }); f.num("A", "height", { min: 1 }); })
+      f.section("Imagem"); if (S.adv) f.text("Arquivo", "path"); f.grid2(() => { f.num("X", "x"); f.num("Y", "y"); f.num("Larg.", "width", { min: 1 }); f.num("Alt.", "height", { min: 1 }); })
         .range("Opacidade", "opacity", { def: 1 });
       break;
     case "album_art":
       f.section("Capa"); geo();
       f.num("Cantos", "radius", { min: 0 }).range("Opacidade", "opacity", { def: 1 }).optColor("Sem capa", "placeholder")
-        .note("Mostra a capa da música tocando (Spotify, navegador…), com crossfade na troca de faixa. Use <b>Brilho</b> preto em Comportamento como sombra.");
+        .note("Mostra a capa da música tocando (Spotify, navegador…), e troca suavemente a cada faixa.");
       break;
     case "lyrics":
-      f.section("Letra").font("Fonte", "font").num("Tamanho atual", "size", { min: 6, max: 60, step: 0.5 })
-        .optNum("Tamanho demais", "size_other", { placeholder: "80% do atual" }).color("Cor atual", "color_hex").color("Cor demais", "color_dim", "#FFFFFF66")
+      f.section("Letra").font("Fonte", "font").num("Tamanho", "size", { min: 6, max: 60, step: 0.5 })
+        .optNum("Outros versos", "size_other", { placeholder: "80% do atual" }).color("Verso atual", "color_hex").color("Outros versos", "color_dim", "#FFFFFF66")
         .num("Linhas", "lines", { min: 1, max: 9, def: 3 }).num("Espaço", "line_gap", { min: 0, max: 30, step: 0.5, def: 6 })
         .seg("Alinhar", "align", [["left", "Esq."], ["center", "Centro"], ["right", "Dir."]], "center")
         .text("Sem letra", "empty_text", { placeholder: "♪" })
-        .note("Letras sincronizadas do LRCLIB, buscadas ao trocar de faixa (desative em Display → Música).");
+        .note("As letras vêm do lrclib.net. Dá para desligar em Ajustes, Música.");
       f.section("Posição e tamanho"); geo();
       break;
     case "cores":
@@ -1052,7 +1295,7 @@ function renderProps() {
         .seg("Direção", "orientation", [["vertical", "Vertical"], ["horizontal", "Horizontal"]], "vertical").num("Cantos", "radius", { min: 0 })
         .note("0 colunas = todos os núcleos numa linha.");
       f.section("Posição e tamanho"); geo();
-      f.section("Cores").gradient("Degradê", "color_gradient").color("Trilho", "track_color", "#FFFFFF22");
+      f.section("Cores").gradient("Degradê", "color_gradient").color("Parte vazia", "track_color", "#FFFFFF22");
       break;
     case "rect":
       f.section("Posição e tamanho"); geo();
@@ -1064,7 +1307,7 @@ function renderProps() {
       if (l.kind === "regular" || l.kind === "star") f.num("Lados/pontas", "sides", { min: 2, max: 64 });
       if (l.kind === "star") f.range("Raio interno", "inner_ratio", { min: 0.05, max: 1, def: 0.5 });
       if (l.kind === "rect") f.num("Cantos", "corner_radius", { min: 0 });
-      if (l.kind === "polygon" || l.kind === "line") f.note("Arraste os pontos ciano no canvas. <b>Duplo clique</b> adiciona ponto, <b>Alt+clique</b> remove.");
+      if (l.kind === "polygon" || l.kind === "line") f.note("Arraste os pontos azuis na tela. <b>Duplo clique</b> adiciona ponto, <b>Alt+clique</b> remove.");
       f.section("Posição e tamanho"); geo();
       f.num("Rotação", "rotation", { step: 1 }).num("Repetir (radial)", "repeat", { min: 1, max: 64, def: 1 });
       if ((l.paths || []).length) f.note(`${l.paths.length} traço(s) extra(s) acompanham a forma e a repetição.`);
@@ -1074,32 +1317,34 @@ function renderProps() {
       }
       f.section("Contorno").optColor("Cor", "stroke").num("Espessura", "stroke_width", { min: 0, step: 0.5 }).range("Opacidade", "opacity", { def: 1 });
       if (l.kind !== "line") {
-        f.section("Preencher por métrica");
+        f.section("Preencher conforme um dado");
         const has = !!l.metric;
-        f.seg("Ativo", "_metricOn", [[true, "Sim"], [false, "Não"]], has);
-        if (has) f.metric("Mostrar", "metric").grid2(() => { f.num("Mín", "min"); f.num("Máx", "max"); }).num("Direção", "fill_direction").note("270° = de baixo para cima, 0° = da esquerda.");
+        f.check("Ativar", "_metricOn", has);
+        if (has) f.metric("Mostrar", "metric").grid2(() => { f.num("De", "min"); f.num("Até", "max"); }).num("Direção", "fill_direction").note("270° = de baixo para cima, 0° = da esquerda.");
       }
       break;
   }
   // ── Comportamentos comuns a todas as camadas ──
-  f.section("Comportamento")
+  f.section("Animação e efeitos")
     .visible("Aparece", "visible_if")
     .range("Opacidade", "layer_opacity", { min: 0, max: 1, step: 0.01, def: 1 })
-    .select("Animação", "animation", [["", "Nenhuma"], ["pulse", "Pulsar"], ["blink", "Piscar"], ["spin", "Girar (formas)"], ["marquee", "Letreiro (texto)"], ["fade_in", "Surgir"], ["slide_up", "Deslizar p/ cima"]], { def: "" })
+    .select("Animação", "animation", [["", "Nenhuma"], ["pulse", "Pulsar"], ["blink", "Piscar"], ["spin", "Girar (formas)"], ["marquee", "Letreiro (texto)"], ["fade_in", "Surgir"], ["slide_up", "Deslizar para cima"]], { def: "" })
     .num("Velocidade", "animation_speed", { min: 0.05, max: 20, step: 0.05, def: 1 })
-    .optColor("Brilho", "glow").num("Raio brilho", "glow_radius", { min: 0, max: 24, step: 0.5, def: 6 });
+    .optColor("Brilho", "glow").num("Tamanho do brilho", "glow_radius", { min: 0, max: 24, step: 0.5, def: 6 });
   f.section("Cor por condição", { adv: true }).rules("Cor condicional (1ª regra verdadeira vence)", "color_rules")
     .note("Expressões aceitam métricas, <code>t</code> (segundos desde o carregamento), <code>hour</code>, <code>minute</code>… ");
-  f.section().button("Rever animações", () => invoke("restart_animations")).button("Duplicar", duplicate).button("Remover", () => removeLayer(S.sel), "btn small danger");
+  if (l.animation) f.button("Rever animação", () => invoke("restart_animations"));
   advToggle(root, renderProps);
 }
+
+function setAdv(on) { S.adv = on; localStorage.setItem("adv", on ? "1" : "0"); document.body.classList.toggle("adv", on); }
 
 /** Botão no fim do painel que liga/desliga as opções avançadas. */
 function advToggle(root, rerender) {
   const b = document.createElement("button");
   b.className = "link-btn adv-toggle";
   b.textContent = S.adv ? "Ocultar opções avançadas" : "Mostrar opções avançadas";
-  b.onclick = () => { S.adv = !S.adv; localStorage.setItem("adv", S.adv ? "1" : "0"); rerender(); };
+  b.onclick = () => { setAdv(!S.adv); rerender(); };
   root.appendChild(b);
 }
 
@@ -1115,13 +1360,13 @@ function normalizeVirtual(l) {
 function updateGeometryInputs() {
   // Atualiza só os campos numéricos visíveis durante o arraste (barato).
   const l = S.doc.layers[S.sel];
-  if (!l) return;
+  if (!l || S.extra.length) return;
   for (const i of document.querySelectorAll("#tab-props input[type=number]")) {
     const k = i.dataset.key;
     if (k && document.activeElement !== i && l[k] != null) i.value = l[k];
   }
   const [x, y, w, h] = boxOf(S.sel);
-  $("#stSel").textContent = `${layerName(l)} — ${Math.round(x)}, ${Math.round(y)} · ${Math.round(w)}×${Math.round(h)}`;
+  $("#stSel").textContent = `${Math.round(x)}, ${Math.round(y)} · ${Math.round(w)}×${Math.round(h)}`;
 }
 
 function renderBackground() {
@@ -1130,22 +1375,23 @@ function renderBackground() {
   if (!S.doc) return;
   const bg = S.doc.background;
   const f = new Form(root, bg, { onCommit: () => renderBackground() });
-  f.section("Fundo").button("Usar minha foto, GIF ou vídeo…", () => importBackground(), "btn primary").seg("Tipo", "type", [["solid", "Cor"], ["static", "Imagem"], ["gif", "Anim."], ["video", "Vídeo"], ["album", "Capa"]], "auto");
+  f.section("Fundo").button("Usar minha foto, GIF ou vídeo…", () => importBackground(), "btn primary").seg("Tipo", "type", [["solid", "Cor"], ["static", "Foto"], ["gif", "GIF"], ["video", "Vídeo"], ["album", "Álbum"]], "auto");
   if (bg.type === "solid") f.color("Cor", "color", "#000000");
   else if (bg.type === "album") f.color("Sem capa", "color", "#0B0B12").num("Desfoque", "blur", { min: 0, max: 40, def: 14 })
-    .note("A capa da música tocando, desfocada, com crossfade a cada faixa. Use <code>$album_vibrant</code>, <code>$album_light</code>, <code>$album_dark</code> e <code>$album_dominant</code> nas cores para o tema inteiro acompanhar a capa.");
+    .note("A capa da música que está tocando, desfocada." + (!S.adv ? "" : " Use <code>$album_vibrant</code>, <code>$album_light</code>, <code>$album_dark</code> e <code>$album_dominant</code> nas cores para o tema inteiro acompanhar a capa."));
   else {
-    f.text("Arquivo", "path", { placeholder: "bg.png / bg.gif / bg.mp4" });
+    if (S.adv) f.text("Arquivo", "path", { placeholder: "bg.png / bg.gif / bg.mp4" });
+    else if (!bg.path) f.note("Escolha um arquivo no botão acima.");
     f.seg("Ajuste", "fit", [["cover", "Preencher"], ["contain", "Conter"], ["stretch", "Esticar"]], "cover");
     if (bg.type === "static") f.num("Desfoque", "blur", { min: 0, max: 40, def: 0 });
   }
   f.range("Escurecer", "dim", { min: 0, max: 0.9, step: 0.01, def: 0 });
   renderHue(root);
   const m = new Form(root, S.doc.meta, { onCommit: () => {} });
-  m.section("Tema").text("Nome", "name").text("Autor", "author").num("FPS máx.", "fps", { min: 1, max: 30, def: 24 })
+  m.section("Tema", { adv: true }).text("Autor", "author").num("FPS máx.", "fps", { min: 1, max: 30, def: 24 })
     .font("Fonte padrão", "font");
   if (S.adv) renderPalette(root);
-  m.section().note("Formatos: PNG/JPG, GIF/WebP/APNG animados, MP4/H.264, HEVC, WMV. Vídeos são decodificados pelo Windows (Media Foundation).");
+  if (S.adv) m.note("Formatos: PNG/JPG, GIF/WebP/APNG animados, MP4/H.264, HEVC, WMV.");
   advToggle(root, renderBackground);
 }
 
@@ -1197,7 +1443,7 @@ function renderPalette(root) {
     sec.appendChild(row);
   }
   const add = document.createElement("button"); add.className = "link-btn"; add.textContent = "+ cor nomeada";
-  add.onclick = () => { let i = 1; while (pal[`cor${i}`]) i++; change(() => (pal[`cor${i}`] = "#8B6CFF")); renderBackground(); };
+  add.onclick = () => { let i = 1; while (pal[`cor${i}`]) i++; change(() => (pal[`cor${i}`] = "#8FE6F2")); renderBackground(); };
   sec.appendChild(add);
   const p = document.createElement("p"); p.className = "note";
   p.innerHTML = "Use <code>$nome</code> em qualquer campo de cor (ex.: <code>$accent</code>). Mudar a paleta recolore o tema inteiro.";
@@ -1226,7 +1472,7 @@ function renderTriggers(root, c, save) {
   c.triggers ??= [];
   const sec = document.createElement("div");
   sec.className = "section";
-  sec.innerHTML = "<h4>Trocar de tema sozinho</h4>";
+  sec.innerHTML = "";
   const themes = (S.themes || []).filter((t) => !t.splash).map((t) => [t.id, t.name]);
   const commit = (rerender = false) => { save(); if (rerender) renderDevice(); };
 
@@ -1235,10 +1481,11 @@ function renderTriggers(root, c, save) {
     card.className = "trigger" + (t.disabled ? " off" : "");
     const head = document.createElement("div");
     head.className = "trigger-head";
-    const kind = seg([["process", "Programa"], ["condition", "Condição"], ["hotkey", "Atalho"]], t.kind, (v) => { t.kind = v; commit(true); });
+    const kind = document.createElement("b");
+    kind.textContent = { process: "Quando um programa abrir", condition: "Quando um valor passar do limite", hotkey: "Ao apertar uma tecla" }[t.kind];
     head.appendChild(kind);
     const onoff = document.createElement("button");
-    onoff.className = "mini-btn"; onoff.title = t.disabled ? "Ativar" : "Desativar"; onoff.textContent = t.disabled ? "Ativar" : "Pausar";
+    onoff.className = "switch"; onoff.title = t.disabled ? "Ligar" : "Desligar"; onoff.setAttribute("role", "switch"); onoff.setAttribute("aria-checked", !t.disabled); onoff.setAttribute("aria-label", "Regra ligada");
     onoff.onclick = () => { t.disabled = !t.disabled; if (!t.disabled) delete t.disabled; commit(true); };
     const del = document.createElement("button");
     del.className = "x-btn"; del.textContent = "✕"; del.title = "Remover";
@@ -1265,9 +1512,9 @@ function renderTriggers(root, c, save) {
       pick.add(new Option("Escolher um programa aberto…", ""));
       for (const a of S.apps || []) pick.add(new Option(a.title ? `${a.title} (${a.exe})` : a.exe, a.exe));
       pick.onchange = () => { if (pick.value) { t.process = pick.value; commit(true); } };
-      row("Aberto agora", pick);
-      row("Programa", input(t.process, "GTA5.exe, eldenring.exe", (v) => (t.process = v), true));
-      const fg = seg([[false, "Aberto"], [true, "Em foco"]], !!t.foreground_only, (v) => { if (v) t.foreground_only = true; else delete t.foreground_only; commit(true); });
+      row("Programas abertos agora", pick);
+      row("Arquivo do programa", input(t.process, "GTA5.exe, eldenring.exe", (v) => (t.process = v), true));
+      const fg = seg([[false, "Enquanto estiver aberto"], [true, "Só com a janela na frente"]], !!t.foreground_only, (v) => { if (v) t.foreground_only = true; else delete t.foreground_only; commit(true); });
       row("Quando", fg);
     } else if (t.kind === "condition") {
       // Condições simples viram "dado + comparação + valor"; as demais ficam em texto.
@@ -1296,7 +1543,7 @@ function renderTriggers(root, c, save) {
         const combo = comboFromEvent(e);
         if (combo) { key.value = combo; t.key = combo; commit(); }
       };
-      row("Atalho", key);
+      row("Tecla ou combinação", key);
     }
 
     const sel = document.createElement("select");
@@ -1305,7 +1552,7 @@ function renderTriggers(root, c, save) {
     sel.value = t.theme || "";
     if (!sel.value && opts.length) { t.theme = opts[0][0]; sel.value = t.theme; }
     sel.onchange = () => { t.theme = sel.value; commit(); };
-    row("Tema", sel);
+    row(t.kind === "hotkey" ? "Trocar para" : "Mostrar o tema", sel);
 
     if (t.kind !== "hotkey" && S.adv) {
       const adv = document.createElement("div");
@@ -1324,71 +1571,89 @@ function renderTriggers(root, c, save) {
     sec.appendChild(card);
   });
 
+  sec.insertAdjacentHTML("beforeend", `<h4 style="margin-top:${c.triggers.length ? 18 : 0}px">Adicionar regra</h4>`);
   const add = document.createElement("div");
-  add.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:4px";
+  add.className = "btn-row";
   for (const [kind, label, tpl] of [
-    ["process", "+ Programa", { process: "GTA5.exe" }],
-    ["condition", "+ Condição", { condition: "gpu_temp >= 80" }],
-    ["hotkey", "+ Atalho", { key: "" }],
+    ["process", "Quando um programa abrir", { process: "" }],
+    ["condition", "Quando um valor passar do limite", { condition: "gpu_temp >= 80" }],
+    ["hotkey", "Ao apertar uma tecla", { key: "" }],
   ]) {
     const b = document.createElement("button"); b.className = "btn small"; b.textContent = label;
     b.onclick = () => { c.triggers.push({ kind, theme: themes[0]?.[0] || "", ...tpl }); commit(true); };
     add.appendChild(b);
   }
   sec.appendChild(add);
-  const p = document.createElement("p"); p.className = "note";
-  p.innerHTML = "<b>Programa:</b> mostra um tema enquanto um jogo ou programa está aberto. <b>Condição:</b> por exemplo, quando a placa de vídeo passa de 80 °C. <b>Atalho:</b> troca o tema por uma tecla.";
-  sec.appendChild(p);
   root.appendChild(sec);
 }
 
-async function renderDevice() {
-  const root = $("#tab-device");
-  if (!S.config) await loadConfig();
-  root.innerHTML = "";
-  const c = S.config;
-  const save = saveConfig;
-  const f = new Form(root, c, { onLive: save, onCommit: () => { save(); renderDevice(); } });
-  f.onLive = save;
-  f.section("Tela").range("Brilho", "brightness", { min: 0, max: 100, step: 1 })
-    .seg("Rotação", "rotation", [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]], 0)
-    .check("Virar na vertical", "flip_vertical").check("Virar na horizontal", "flip_horizontal").check("Apagar a tela", "silent")
-    .note("Imagem virada? Mude estas opções até ela ficar certa no water cooler.");
-  f.section("Horário de descanso").check("Ativar", "night_mode", false);
-  if (c.night_mode) f.time("Das", "night_from").time("Até", "night_to").range("Brilho", "night_brightness", { min: 0, max: 100, step: 1, def: 10 })
-    .note("O brilho baixa sozinho nesse horário. Zero apaga a tela.");
-  f.section("Desempenho", { adv: true }).range("FPS máx.", "max_fps", { min: 1, max: 30, step: 1, def: 24 })
-    .note("Padrão 24. Fundos animados custam CPU proporcional ao FPS (driver USB do sistema): ~0,30% a 15 fps, ~0,43% a 30 fps. Temas estáticos quase não são afetados.");
-  const linux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
-  f.section("Sistema").check(linux ? "Iniciar com o sistema" : "Iniciar com o Windows", "autostart", false)
-    .note(linux
-      ? "Cria <code>~/.config/autostart/kalkan-rs.desktop</code> (só para o seu usuário). Aplicado pelo serviço em ~1 s."
-      : "O display volta a funcionar sozinho quando você liga o computador.");
-  renderTriggers(root, c, save);
-  f.section("Música").check("Mostrar sozinho", "music_mode", true)
-    .select("Tema da música", "music_theme", (S.themes || []).filter((t) => !t.splash).map((t) => [t.id, t.name]))
-    .num("Voltar após (s)", "music_return_s", { min: 1, max: 600, def: 8 })
-    .check("Letra da música", "lyrics", true)
-    .note("Ao tocar uma música, o display troca para o tema de música e volta ao normal depois de pausado. As letras vêm do lrclib.net, que recebe o título e o artista.");
-  f.section("Tela de inicialização").check("Exibir", "splash", true)
-    .num("Duração (ms)", "splash_ms", { min: 300, max: 15000, step: 100, def: 2600 })
-    .note("Para mudar o visual, escolha <b>Tela de inicialização</b> na lista de temas.");
-  f.section("Disco").select("Mostrar o disco", "disk_mount", [...new Set([c.disk_mount, ...(S.disks || [])])]);
-  f.section("Técnico", { adv: true });
-  if (!linux) f.seg("Driver", "driver", [["auto", "Auto"], ["native", "Nativo"], ["dll", "DLL oficial"]], "auto")
-    .note("Auto usa o driver nativo e só recorre à LcdComm.dll do software oficial, se instalada, quando o display não responde. Vale a partir da próxima vez que o Kalkan-RS abrir.");
-  f.seg("GPU", "gpu_backend", [["auto", "Auto (leve)"], ["nvml", "NVML"], ["pdh", "PDH"]], "auto")
-    .note("NVML traz watts e fan % reais da NVIDIA, mas usa ~19 MB a mais de RAM.")
-    .num("Cache anim. MB", "anim_cache_mb", { min: 1, max: 512 });
-  f.section("Clima");
-  renderCity(f.cur, c);
-  f.section("Clima: coordenadas", { adv: true });
-  const w = new Form(root, c, { onLive: save, onCommit: save });
-  w.cur = f.cur;
-  w.optNum("Latitude", "weather_lat", { placeholder: "-23.55" }).optNum("Longitude", "weather_lon", { placeholder: "-46.63" })
-    .note("Deixe vazio para desativar.");
-  f.section().note("Tudo aqui é salvo na hora e vale em cerca de 1 segundo.");
-  advToggle(root, renderDevice);
+/** Categorias de Ajustes: [id, nome, explicação, desenha(form, config, corpo)]. */
+const LINUX = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
+const themeOptions = () => S.themes.filter((t) => !t.splash).map((t) => [t.id, t.name]);
+const SETTINGS = [
+  ["tela", "Tela", "Brilho e posição da imagem no water cooler.", (f, c) => {
+    f.section("Imagem").range("Brilho", "brightness", { min: 0, max: 100, step: 1 }).check("Apagar a tela", "silent");
+    f.section("Posição").seg("Girar", "rotation", [[0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]], 0)
+      .check("Virar de ponta-cabeça", "flip_vertical").check("Espelhar", "flip_horizontal")
+      .note("A imagem está virada? Mude estas opções até ela ficar certa no water cooler.");
+    f.section("Horário de descanso").check("Baixar o brilho sozinho", "night_mode", false);
+    if (c.night_mode) f.time("Das", "night_from").time("Até", "night_to").range("Brilho nesse horário", "night_brightness", { min: 0, max: 100, step: 1, def: 10 })
+      .note("Zero apaga a tela.");
+  }],
+  ["troca", "Troca automática", "O tema muda sozinho quando um jogo abre ou a placa de vídeo esquenta, e depois volta ao normal.", (f, c, root) => renderTriggers(root, c, saveConfig)],
+  ["musica", "Música", "Ao tocar uma música, o display mostra a capa, o tempo e a letra.", (f, c) => {
+    f.section().check("Trocar para o tema de música sozinho", "music_mode", true);
+    if (c.music_mode ?? true) f.select("Tema da música", "music_theme", themeOptions()).num("Voltar após (segundos)", "music_return_s", { min: 1, max: 600, def: 8 });
+    f.check("Mostrar a letra", "lyrics", true).note("As letras vêm do lrclib.net, que recebe o título e o artista da música.");
+  }],
+  ["clima", "Clima", "Mostra a temperatura e o tempo da sua cidade nos temas que usam clima.", (f, c) => {
+    f.section();
+    renderCity(f.cur, c);
+    f.section("Coordenadas", { adv: true }).optNum("Latitude", "weather_lat", { placeholder: "-23.55" }).optNum("Longitude", "weather_lon", { placeholder: "-46.63" }).note("Deixe vazio para desativar.");
+  }],
+  ["geral", "Geral", "Como o Kalkan-RS abre e o que ele mede.", (f, c) => {
+    f.section("Ao ligar o computador").check(LINUX ? "Iniciar com o sistema" : "Iniciar com o Windows", "autostart", false).check("Mostrar a tela de abertura", "splash", true);
+    if (c.splash ?? true) f.num("Duração (milissegundos)", "splash_ms", { min: 300, max: 15000, step: 100, def: 2600 });
+    f.button("Personalizar a tela de abertura", async () => { if (await leaveTheme() && await openTheme("@splash")) showView("editor"); });
+    f.section("Disco").select("Disco mostrado nos temas", "disk_mount", [...new Set([c.disk_mount, ...(S.disks || [])])]);
+    f.section("Desempenho", { adv: true }).range("FPS máx.", "max_fps", { min: 1, max: 30, step: 1, def: 24 }).num("Cache de animações (MB)", "anim_cache_mb", { min: 1, max: 512 });
+    f.section("Técnico", { adv: true });
+    if (!LINUX) f.seg("Driver do display", "driver", [["auto", "Auto"], ["native", "Nativo"], ["dll", "DLL oficial"]], "auto")
+      .note("Auto usa o driver nativo e só recorre à LcdComm.dll do software oficial, se instalada, quando o display não responde. Vale a partir da próxima vez que o Kalkan-RS abrir.");
+    f.seg("Leitura da placa de vídeo", "gpu_backend", [["auto", "Auto (leve)"], ["nvml", "NVML"], ["pdh", "PDH"]], "auto").note("NVML traz watts e ventoinha reais da NVIDIA, mas usa ~19 MB a mais de memória.");
+  }],
+  ["dados", "Sensores", "O que o seu computador está informando agora.", (f, c, root) => { const d = document.createElement("div"); d.id = "sensors"; root.appendChild(d); renderData(); }],
+];
+
+function renderDevice() {
+  const c = S.config, root = $("#setBody");
+  if (!c) return;
+  const nav = $("#setNav");
+  keepFocus(nav, () => {
+    nav.replaceChildren(...SETTINGS.map(([id, name]) => {
+      const b = document.createElement("button");
+      b.textContent = name;
+      if (id === S.cat) b.setAttribute("aria-current", "page");
+      b.onclick = () => { S.cat = id; renderDevice(); $(".set-body").scrollTop = 0; };
+      return b;
+    }));
+    advToggle(nav, renderDevice);
+  });
+  const [, name, lead, draw] = SETTINGS.find(([id]) => id === S.cat);
+  keepFocus(root, () => {
+    root.innerHTML = `<h2>${name}</h2><p class="lead">${lead}</p>`;
+    draw(new Form(root, c, { config: true, onLive: saveConfig, onCommit: () => { saveConfig(); renderDevice(); } }), c, root);
+  });
+}
+
+/** Relê o arquivo ao abrir Ajustes: a bandeja pode ter mudado algo. */
+async function openSettings() {
+  try {
+    await flushConfig();
+    const [, apps, disks] = await Promise.all([loadConfig(), invoke("list_apps"), invoke("list_disks")]);
+    S.apps = apps; S.disks = disks;
+    renderDevice();
+  } catch (e) { toast(e, true); }
 }
 
 /** Lê o config do disco e guarda uma cópia para enviar só o que mudar. */
@@ -1431,10 +1696,21 @@ function renderCity(sec, c) {
 }
 
 function renderData() {
-  const root = $("#tab-data");
-  const rows = Object.entries(S.telemetry).map(([k, v]) => `<tr><td title="${k}: clique para copiar" data-k="${k}">${esc(metricName(k))}</td><td>${v == null ? "<span style='color:var(--faint)'>—</span>" : esc(v)}</td></tr>`).join("");
-  root.innerHTML = `<div class="section"><h4>Telemetria ao vivo</h4><table class="metrics">${rows}</table>
-    <p class="note">Clique em um nome para copiar <code>{nome}</code>. Valores “—” não são informados pelo seu computador. Para a temperatura e o consumo do processador, deixe o programa gratuito LibreHardwareMonitor aberto; para o consumo e a ventoinha de placas NVIDIA, escolha NVML nas opções avançadas da aba Display.</p></div>`;
+  const root = $("#sensors");
+  if (!root) return;
+  const T1 = S.telemetry, val = (v) => (typeof v === "number" ? v.toLocaleString("pt-BR") : esc(v));
+  let html = "", missing = 0;
+  if (S.adv) {
+    html = `<div class="section"><table class="metrics">${Object.entries(T1).map(([k, v]) => `<tr><td data-k="${k}" title="Clique para copiar {${k}}">${esc(METRIC_NAME[k] || k)}</td><td>${v == null ? "—" : val(v)}</td></tr>`).join("")}</table></div>`;
+  } else {
+    for (const [g, items] of Object.entries(METRICS)) {
+      // KB/s e MB/s são o mesmo dado: basta um.
+      const rows = Object.entries(items).filter(([k]) => !/^net_.*_kb$/.test(k)).filter(([k]) => T1[k] != null || (missing++, false))
+        .map(([k, n]) => { const [, name, unit = ""] = /^(.*?)(?: \((.*)\))?$/.exec(n); return `<tr><td>${name}</td><td>${val(T1[k])} ${unit}</td></tr>`; }).join("");
+      if (rows) html += `<div class="section"><h4>${g}</h4><table class="metrics">${rows}</table></div>`;
+    }
+  }
+  root.innerHTML = html + `<p class="note" style="margin-top:14px">${missing ? `${missing} dados não aparecem porque o seu computador não informa agora. ` : ""}Para a temperatura e o consumo do processador, deixe o programa gratuito LibreHardwareMonitor aberto.</p>`;
   root.querySelectorAll("td[data-k]").forEach((td) => td.onclick = () => { navigator.clipboard.writeText(`{${td.dataset.k}}`); toast(`{${td.dataset.k}} copiado`); });
 }
 
@@ -1443,11 +1719,15 @@ function refreshPanels() {
   renderLayers();
   if (!S.drag) {
     const active = document.activeElement;
-    const typingInProps = active && $("#tab-props").contains(active) && ["INPUT", "TEXTAREA"].includes(active.tagName);
-    if (!typingInProps) renderProps();
+    const typingInProps = active && $("#tab-props").contains(active) && (active.isContentEditable || ["INPUT", "TEXTAREA"].includes(active.tagName));
+    if (!typingInProps) keepFocus($("#tab-props"), renderProps);
   }
   const l = S.doc?.layers[S.sel];
-  $("#stSel").textContent = l ? layerName(l) : "Nada selecionado";
+  $("#selActions").classList.toggle("hidden", !l);
+  $("#stSel").textContent = S.extra.length ? `${picked().length} itens` : l ? "" : "Clique em um item para editar. Solte aqui uma foto, GIF ou vídeo.";
+  const nm = $("#docName");
+  if (document.activeElement !== nm) nm.value = S.themeId === "@splash" ? "Tela de abertura" : S.doc?.meta.name || S.themeId || "";
+  nm.readOnly = S.themeId === "@splash";
   drawOverlay();
 }
 
@@ -1468,6 +1748,7 @@ function useAsBackground(name) {
 }
 
 async function dropFile(file) {
+  if (S.view !== "editor") return toast("Para usar um arquivo, abra um tema em Editar e solte nele", true);
   const video = /\.(mp4|m4v|mov|wmv|avi|mkv)$/i.test(file.name), font = /\.(ttf|otf)$/i.test(file.name);
   if (!video && !font && !/\.(png|jpe?g|webp|gif|apng)$/i.test(file.name)) return toast("Formato não suportado: use uma foto, GIF, vídeo ou fonte", true);
   const use = video ? "bg" : font ? "font" : await choose("Como usar este arquivo?", file.name, [["img", "Adicionar como imagem"], ["bg", "Usar como fundo", "primary"]]);
@@ -1476,7 +1757,7 @@ async function dropFile(file) {
     const hex = [...new TextEncoder().encode(file.name)].map((b) => b.toString(16).padStart(2, "0")).join("");
     const name = await T.core.invoke("import_dropped", new Uint8Array(await file.arrayBuffer()), { headers: { "x-name": hex } });
     if (use === "bg") useAsBackground(name);
-    else if (use === "font") toast(`Fonte ${name} pronta para usar neste tema`);
+    else if (use === "font") { await loadFonts(); refreshPanels(); toast("Fonte adicionada. Escolha em um item de texto"); }
     else addLayers([{ type: "image", path: name, x: 10, y: 10, opacity: 1 }]);
   } catch (e) { toast(e, true); }
 }
@@ -1505,7 +1786,8 @@ async function save() {
     await invoke("save_theme", { doc: S.doc });
     markDirty(false);
     delete thumbs[S.themeId];
-    toast(S.themes.find((t) => t.active)?.id === S.themeId ? "Salvo. O display já está atualizando" : "Salvo. Clique em “Usar no display” para mostrar este tema");
+    S.themes = await invoke("list_themes");
+    toast(activeId() === S.themeId ? "Salvo. O display já está atualizando" : "Salvo");
     return true;
   } catch (e) { toast(e, true); return false; }
 }
@@ -1526,34 +1808,69 @@ async function paintThumbs(jobs) {
   await Promise.all([next(), next(), next()]);
 }
 
-async function openGallery(welcome = false) {
-  $("#galTitle").textContent = welcome ? "Bem-vindo ao Kalkan Studio" : "Temas";
-  $("#galSub").textContent = welcome ? "Escolha um tema para o seu water cooler. Dá para mudar tudo depois." : "O que aparece na tela do seu water cooler.";
+async function renderThemes() {
   S.themes = await invoke("list_themes");
-  const cards = $("#galCards");
-  cards.replaceChildren();
-  const jobs = [];
-  for (const t of S.themes) {
+  const act = S.themes.find((t) => t.active);
+  $("#heroName").textContent = act?.name || "Nenhum tema escolhido";
+  $("#heroEdit").classList.toggle("hidden", !act);
+  $("#heroEdit").onclick = () => editTheme(act.id);
+  const cards = $("#cards"), jobs = [];
+  if (act) jobs.push({ id: act.id, canvas: $("#heroScreen") });
+  cards.replaceChildren(...S.themes.filter((t) => !t.splash).map((t) => {
     const el = document.createElement("article");
     el.className = "card" + (t.active ? " active" : "");
-    el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="info"><div class="title"><b></b>${t.active ? '<span class="tag">No display agora</span>' : ""}</div>
-      <div class="acts"></div><div class="more"></div></div>`;
-    $("b", el).textContent = t.name;
-    const add = (box, label, cls, fn) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = fn; $(box, el).appendChild(b); };
-    const edit = async () => { if (t.id === S.themeId || (await leaveTheme() && await openTheme(t.id))) $("#gallery").close(); };
-    $("canvas", el).onclick = edit;
-    if (!t.active && !t.splash) add(".acts", "Usar", "btn small primary", async () => { if (await activate(t.id)) { toast(`“${t.name}” está no display`); openGallery(); } });
-    add(".acts", "Editar", "btn small", edit);
-    if (!t.splash) {
-      add(".more", "Exportar", "link-btn", () => exportTheme(t));
-      if (!t.active) add(".more", "Excluir", "link-btn", () => deleteTheme(t));
-    }
-    cards.appendChild(el);
+    el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="info"><div class="title"><b></b>${t.active ? '<span class="tag">No display</span>' : ""}<button class="icon-btn" title="Mais opções" aria-label="Mais opções">${UI.more}</button></div><div class="acts"></div></div>`;
+    $("b", el).textContent = $("b", el).title = t.name;
+    const add = (label, cls, fn) => { const b = document.createElement("button"); b.className = cls; b.textContent = label; b.onclick = fn; $(".acts", el).appendChild(b); };
+    $("canvas", el).onclick = () => editTheme(t.id);
+    if (!t.active) add("Usar", "btn small primary", async () => { if (await activate(t.id)) { toast(`“${t.name}” está no display`); $("#view-themes").scrollTo({ top: 0, behavior: "smooth" }); } });
+    add("Editar", "btn small", () => editTheme(t.id));
+    const more = [["Duplicar", () => duplicateTheme(t)], ["Exportar…", () => exportTheme(t)], !t.active && ["Excluir", () => deleteTheme(t), { danger: true }]];
+    $(".icon-btn", el).onclick = (e) => menu(e.currentTarget, more);
+    el.oncontextmenu = (e) => { e.preventDefault(); menu(e, more); };
     jobs.push({ id: t.id, canvas: $("canvas", el) });
-  }
-  if (!$("#gallery").open) $("#gallery").showModal();
+    return el;
+  }));
+  renderHero();
   paintThumbs(jobs);
 }
+
+/** Brilho e tela apagada ao alcance da mão. */
+async function renderHero() {
+  try { await flushConfig(); await loadConfig(); } catch (e) { return toast(e, true); }
+  const root = $("#heroCtl");
+  root.replaceChildren();
+  const f = new Form(root, S.config, { config: true, onLive: saveConfig, onCommit: saveConfig });
+  f.cur = root;
+  f.range("Brilho", "brightness", { min: 0, max: 100, step: 1 }).check("Apagar a tela", "silent");
+}
+
+async function editTheme(id) {
+  if (id !== S.themeId && !(await leaveTheme() && await openTheme(id))) return;
+  showView("editor");
+}
+
+/** Abre uma das telas: themes, editor ou settings. */
+function showView(v) {
+  flushConfig();
+  S.view = document.body.dataset.view = v;
+  document.querySelectorAll("#views button").forEach((b) => (b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  if (v === "themes") renderThemes().catch((e) => toast(e, true));
+  if (v === "settings") openSettings();
+  if (v === "editor") { fitZoom(); refreshPanels(); }
+}
+
+async function newTheme(title, value, from) {
+  if (!(await leaveTheme())) return;
+  const name = await ask(title, value);
+  if (!name) return;
+  try {
+    await loadThemes(await invoke("create_theme", { name, from }));
+    showView("editor");
+    if (!from) setAdding(true);
+  } catch (e) { toast(e, true); }
+}
+const duplicateTheme = (t) => newTheme("Nome da cópia", `${t.name} (cópia)`, t.id);
 
 /** Torna o tema ativo e liga o Kalkan-RS se ele estiver fechado. */
 async function activate(id) {
@@ -1563,7 +1880,8 @@ async function activate(id) {
     if (!(await invoke("daemon_status")).running) await invoke("start_daemon");
     S.config = null;
     S.themes = await invoke("list_themes");
-    fillThemeSelect();
+    refreshActions();
+    if (S.view === "themes") await renderThemes();
     setTimeout(pollDaemon, 1500);
     return true;
   } catch (e) { toast(e, true); return false; }
@@ -1579,7 +1897,7 @@ async function exportTheme(t) {
 async function importTheme() {
   const path = await pickFile([{ name: "Tema do Kalkan", extensions: ["kalkan", "zip"] }]);
   if (!path) return;
-  try { await invoke("import_theme", { path }); await openGallery(); fillThemeSelect(); toast("Tema importado"); } catch (e) { toast(e, true); }
+  try { await invoke("import_theme", { path }); await renderThemes(); toast("Tema importado"); } catch (e) { toast(e, true); }
 }
 
 async function deleteTheme(t) {
@@ -1588,21 +1906,12 @@ async function deleteTheme(t) {
     await invoke("delete_theme", { id: t.id });
     delete thumbs[t.id];
     if (t.id === S.themeId) { markDirty(false); S.themeId = null; S.doc = null; await loadThemes(); }
-    await openGallery();
-    fillThemeSelect();
+    await renderThemes();
   } catch (e) { toast(e, true); }
-}
-
-function fillThemeSelect() {
-  const sel = $("#themeSelect");
-  sel.innerHTML = "";
-  for (const t of S.themes) sel.add(new Option(`${t.name}${t.active ? "  (no display)" : ""}`, t.id));
-  if (S.themeId) sel.value = S.themeId;
 }
 
 async function loadThemes(selectId) {
   S.themes = await invoke("list_themes");
-  fillThemeSelect();
   $("#metricList").innerHTML = (S.info?.numeric_keys || []).concat(["t", "hour", "minute", "second"]).map((k) => `<option value="${k}">`).join("");
   const id = selectId || S.themeId || S.themes.find((t) => t.active)?.id || S.themes[0]?.id;
   if (id) await openTheme(id);
@@ -1612,38 +1921,39 @@ async function openTheme(id) {
   try {
     const doc = await invoke("open_theme", { id });
     doc.background.type ??= doc.background.kind;
-    S.doc = doc; S.themeId = id; $("#themeSelect").value = id; S.sel = -1; S.undo = []; S.redo = [];
-    $("#btnActivate").disabled = id === "@splash";
-    if (id === "@splash") toast("Editando a tela de inicialização — exibida ao ligar o serviço");
+    S.doc = doc; S.themeId = id; S.sel = -1; S.extra = []; S.undo = []; S.redo = [];
     // Reenvia imediatamente: o motor passa a usar z = índice da camada,
     // alinhando as caixas de seleção com a lista.
     S.docVersion++; S.sentVersion = -1;
     markDirty(false);
+    setAdding(false); switchTab("props");
     refreshPanels(); renderBackground();
+    loadFonts();
     return true;
-  } catch (e) { toast(e, true); $("#themeSelect").value = S.themeId; return false; }
+  } catch (e) { toast(e, true); return false; }
+}
+
+/** Inclui as fontes da pasta do tema aberto. */
+async function loadFonts() {
+  try { S.fonts = await invoke("list_fonts"); } catch (e) { console.error(e); }
 }
 
 function switchTab(name) {
+  if ($(`#tabs [data-tab=${name}]`).classList.contains("active")) return;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".tab-body").forEach((b) => b.classList.toggle("hidden", b.id !== `tab-${name}`));
-  if (name === "device") {
-    // Relê o arquivo: a bandeja pode ter mudado algo desde a última vez.
-    flushConfig().then(() => Promise.all([loadConfig(), invoke("list_apps"), invoke("list_disks")]))
-      .then(([, apps, disks]) => { S.apps = apps; S.disks = disks; renderDevice(); }).catch((e) => toast(String(e), true));
-  }
-  if (name === "data") renderData();
-  if (name === "bg") renderBackground();
+  if (name === "bg") renderBackground(); else renderProps();
 }
 
 function setZoom(z) {
   S.zoom = clamp(z, 1, 6);
   const scr = $("#screen");
-  scr.style.width = `${W * S.zoom}px`; scr.style.height = `${H * S.zoom}px`;
+  $("#device").style.width = scr.style.width = `${W * S.zoom}px`; scr.style.height = `${H * S.zoom}px`;
   $("#zoomLabel").textContent = `${Math.round(S.zoom * 100)}%`;
   drawOverlay();
 }
 function fitZoom() {
+  if (S.view !== "editor") return;
   const r = $("#stage").getBoundingClientRect();
   setZoom(Math.max(1, Math.floor(Math.min((r.width - 100) / W, (r.height - 100) / H) * 2) / 2));
 }
@@ -1656,6 +1966,7 @@ async function pollDaemon() {
     p.classList.toggle("on", d.running && !bad);
     p.classList.toggle("bad", bad);
     p.querySelector("span").textContent = !d.running ? "Display desligado" : bad ? "Sem display" : d.state === "connecting" ? "Conectando…" : "Display ligado";
+    $("#heroStatus").textContent = !d.running || bad ? "Tema escolhido" : "No display agora";
     p.title = d.message || (d.running ? "O Kalkan-RS está aberto" : "Clique para ligar");
     b.classList.toggle("hidden", d.running && !bad);
     $("span", b).textContent = d.running ? d.message : "O Kalkan-RS está fechado, então a tela do water cooler não é atualizada.";
@@ -1668,7 +1979,7 @@ async function pollDaemon() {
 async function pollTelemetry() {
   try {
     S.telemetry = await invoke("telemetry");
-    if (!$("#tab-data").classList.contains("hidden")) renderData();
+    if (S.view === "settings" && S.cat === "dados") renderData();
   } catch {}
 }
 
@@ -1676,43 +1987,39 @@ async function pollTelemetry() {
 async function init() {
   // A camada de fundo usa "type" no TOML; o serde do Rust usa o mesmo nome.
   S.info = await invoke("app_info");
-  $("#fontList").innerHTML = S.info.fonts.map((f) => `<option value="${esc(f)}">`).join("");
+  setAdv(S.adv);
 
-  const pal = $("#palette");
-  for (const p of PALETTE) {
-    const b = document.createElement("button");
-    b.className = "tool"; b.innerHTML = `${p.icon}<span>${p.label}</span>`;
-    b.onclick = () => (p.action ? p.action() : addLayers([p.make()]));
-    pal.appendChild(b);
-  }
-  const pre = $("#presets");
+  const cat = $("#catalog");
+  const group = (title, cls) => { cat.insertAdjacentHTML("beforeend", `<h3>${title}</h3><div class="${cls}"></div>`); return cat.lastChild; };
+  const pre = group("Conjuntos prontos", "presets");
   for (const p of PRESETS) {
     const b = document.createElement("button");
     b.className = "preset"; b.innerHTML = `<b>${p.name}</b>${p.desc}`;
     b.onclick = () => addLayers(p.layers());
     pre.appendChild(b);
   }
+  for (const [title, items] of CATALOG) {
+    const pal = group(title, "palette");
+    for (const p of items.map((i) => PALETTE[i])) {
+      const b = document.createElement("button");
+      b.className = "tool"; b.innerHTML = `${p.icon}<span>${p.label}</span>`;
+      b.onclick = () => (p.action ? p.action() : addLayers([p.make()]));
+      pal.appendChild(b);
+    }
+  }
+  $("#btnAdd").onclick = () => setAdding($("#catalog").classList.contains("hidden"));
+  for (const [label, fn, { key } = {}, icon] of ITEM_ACTIONS) {
+    const b = document.createElement("button");
+    b.className = "icon-btn"; b.innerHTML = UI[icon]; b.title = key ? `${label} (${key})` : label; b.setAttribute("aria-label", label);
+    b.onclick = fn;
+    $("#selActions").appendChild(b);
+  }
 
-  $("#themeSelect").onchange = async (e) => {
-    const id = e.target.value;
-    if (await leaveTheme()) await openTheme(id); else e.target.value = S.themeId;
-  };
-  $("#btnGallery").onclick = () => openGallery();
-  $("#galClose").onclick = () => $("#gallery").close();
-  $("#galImport").onclick = importTheme;
-  $("#galNew").onclick = async () => { $("#gallery").close(); $("#btnNewTheme").click(); };
-  $("#btnNewTheme").onclick = async () => {
-    if (!(await leaveTheme())) return;
-    const name = await ask("Nome do novo tema");
-    if (!name) return;
-    try { const id = await invoke("create_theme", { name, from: null }); markDirty(false); await loadThemes(id); toast("Tema criado"); } catch (e) { toast(e, true); }
-  };
-  $("#btnDupTheme").onclick = async () => {
-    if (!S.themeId) return;
-    const name = await ask("Nome da cópia", `${S.doc.meta.name || S.themeId} (cópia)`);
-    if (!name) return;
-    try { if (S.dirty && !(await save())) return; const id = await invoke("create_theme", { name, from: S.themeId }); await loadThemes(id); toast("Tema duplicado"); } catch (e) { toast(e, true); }
-  };
+  document.querySelectorAll("#views button").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
+  $("#btnImport").onclick = importTheme;
+  $("#btnNewTheme").onclick = () => newTheme("Nome do novo tema", "", null);
+  $("#docName").onchange = (e) => { const v = e.target.value.trim(); if (v && S.doc) change(() => (S.doc.meta.name = v)); else refreshPanels(); };
+  $("#docName").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
   $("#btnSave").onclick = save;
   $("#btnActivate").onclick = async () => {
     if (S.dirty && !(await save())) return;
@@ -1723,6 +2030,7 @@ async function init() {
   $("#btnRedo").onclick = redo;
   $("#btnZoomIn").onclick = () => setZoom(S.zoom + 0.5);
   $("#btnZoomOut").onclick = () => setZoom(S.zoom - 0.5);
+  $("#zoomLabel").onclick = fitZoom;
   const toggle = (id, key) => { const b = $(id); b.onclick = () => { S[key] = !S[key]; b.setAttribute("aria-pressed", S[key]); drawOverlay(); }; };
   toggle("#btnSnap", "snap"); toggle("#btnGrid", "grid");
   $("#stageWrap").addEventListener("wheel", (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(S.zoom + (e.deltaY < 0 ? 0.5 : -0.5)); } }, { passive: false });
@@ -1750,7 +2058,11 @@ async function init() {
   await pollTelemetry();
   await loadThemes();
   markDirty(false);
-  if (!localStorage.getItem("welcomed")) { localStorage.setItem("welcomed", "1"); openGallery(true); }
+  if (!localStorage.getItem("welcomed")) {
+    localStorage.setItem("welcomed", "1");
+    $("#themesSub").textContent = "Bem-vindo! Escolha um tema e clique em Usar. Depois dá para mudar tudo em Editar.";
+  }
+  showView("themes");
 }
 
 init().catch((e) => toast(String(e), true));

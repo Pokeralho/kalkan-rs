@@ -186,7 +186,6 @@ fn app_info(state: State<AppState>) -> Value {
     let s = state.studio.lock().unwrap();
     json!({
         "themes_dir": s.cfg.themes_path(),
-        "fonts": list_fonts(&s.cfg),
         "numeric_keys": NUMERIC_KEYS,
         "text_keys": TEXT_KEYS,
         "history_keys": HISTORY_KEYS,
@@ -194,26 +193,69 @@ fn app_info(state: State<AppState>) -> Value {
     })
 }
 
-fn list_fonts(cfg: &Config) -> Vec<String> {
-    let mut dirs = vec![cfg.fonts_path()];
+/// Fontes instaladas e as da pasta do tema aberto: arquivo e nome legível.
+#[tauri::command(async)]
+fn list_fonts(state: State<AppState>) -> Vec<Value> {
+    let mut dirs = {
+        let s = state.studio.lock().unwrap();
+        let theme = s.theme_id.as_deref().and_then(|id| theme_dir(&s.cfg, id).ok());
+        theme.into_iter().chain([s.cfg.fonts_path()]).collect::<Vec<_>>()
+    };
     if let Some(w) = std::env::var_os("WINDIR") {
         dirs.push(PathBuf::from(w).join("Fonts"));
     }
     if let Some(l) = std::env::var_os("LOCALAPPDATA") {
         dirs.push(PathBuf::from(l).join("Microsoft\\Windows\\Fonts"));
     }
-    let mut v: Vec<String> = dirs
+    let mut v: Vec<(String, String)> = dirs
         .iter()
         .flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| {
+        .filter_map(|e| Some((e.file_name().into_string().ok()?, e.path())))
+        .filter(|(n, _)| {
             let l = n.to_ascii_lowercase();
             l.ends_with(".ttf") || l.ends_with(".otf")
         })
+        .map(|(n, p)| (font_name(&p).unwrap_or_else(|| n.clone()), n))
         .collect();
-    v.sort_by_key(|s| s.to_ascii_lowercase());
+    v.sort_by_key(|(name, _)| name.to_lowercase());
     v.dedup();
-    v
+    v.into_iter().map(|(name, file)| json!({ "file": file, "name": name })).collect()
+}
+
+/// Nome completo ("Segoe UI Bold") da tabela `name`, sem ler o arquivo inteiro.
+fn font_name(path: &Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut read = |at: u64, len: usize| {
+        let mut b = vec![0u8; len];
+        f.seek(SeekFrom::Start(at)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let u16_at = |b: &[u8], i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?));
+    let u32_at = |b: &[u8], i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
+    let tables = u16_at(&read(0, 12)?, 4)? as usize;
+    let dir = read(12, tables * 16)?;
+    let rec = dir.chunks_exact(16).find(|r| &r[..4] == b"name")?;
+    let (at, len) = (u32_at(rec, 8)?, u32_at(rec, 12)?);
+    let t = read(at as u64, len.min(1 << 20) as usize)?;
+    let (count, strings) = (u16_at(&t, 2)? as usize, u16_at(&t, 4)? as usize);
+    let mut best = None;
+    for i in 0..count {
+        let r = t.get(6 + i * 12..18 + i * 12)?;
+        // Plataforma Windows (UTF-16), nome completo; inglês tem preferência.
+        if u16_at(r, 0)? != 3 || u16_at(r, 6)? != 4 {
+            continue;
+        }
+        let english = u16_at(r, 4)? == 0x409;
+        if best.is_some() && !english {
+            continue;
+        }
+        let start = strings + u16_at(r, 10)? as usize;
+        let raw = t.get(start..start + u16_at(r, 8)? as usize)?;
+        best = Some(String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()));
+    }
+    best.filter(|n| !n.trim().is_empty())
 }
 
 #[tauri::command]
@@ -331,7 +373,7 @@ fn create_theme(state: State<AppState>, name: String, from: Option<String>) -> C
         None => {
             let mut f = ThemeFile::default();
             f.background.kind = "solid".into();
-            f.background.color = "#0B0B14".into();
+            f.background.color = "#000000".into();
             f
         }
     };
@@ -393,7 +435,7 @@ fn theme_thumb(state: State<AppState>, id: String) -> CmdResult<Response> {
     }
     let mut snap = (*state.hub.get()).clone();
     if !snap.media_active {
-        // Sem música tocando, o tema de música ficaria vazio na galeria.
+        // Sem música tocando, o tema de música ficaria vazio na miniatura.
         snap.media_title = "Nome da música".into();
         snap.media_artist = "Artista".into();
         (snap.media_active, snap.media_playing) = (true, true);
@@ -414,7 +456,7 @@ fn delete_theme(state: State<AppState>, id: String) -> CmdResult<()> {
         return Err("este tema está em uso no display; escolha outro antes de excluir".into());
     }
     if id == cfg.music_theme || cfg.triggers.iter().any(|t| t.theme == id) {
-        return Err("este tema é usado pela música ou por um gatilho; troque-o na aba Display antes de excluir".into());
+        return Err("este tema é usado pela música ou por um gatilho; troque-o em Ajustes antes de excluir".into());
     }
     let dir = theme_dir(&cfg, &id)?;
     let trash = cfg.themes_path().join(".lixeira");
@@ -634,6 +676,7 @@ fn main() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             app_info,
+            list_fonts,
             list_themes,
             open_theme,
             update_doc,
@@ -659,4 +702,24 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar o Kalkan Studio");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::font_name;
+
+    /// Um arquivo solto na pasta do tema pode não ser fonte, ou estar cortado.
+    #[test]
+    fn fonte_invalida_nao_derruba_a_lista() {
+        let p = std::env::temp_dir().join(format!("kalkan-fonte-{}.ttf", std::process::id()));
+        // Uma tabela `name` com um registro que aponta para fora do arquivo.
+        let mut f = vec![0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        f.extend(b"name\0\0\0\0\0\0\0\x1c\0\0\0\x12");
+        f.extend([0, 0, 0, 1, 0, 18, 0, 3, 0, 1, 4, 9, 0, 4, 0xff, 0xff, 0xff, 0xff]);
+        for len in [0, 5, 12, 20, 28, 40, f.len()] {
+            std::fs::write(&p, &f[..len]).unwrap();
+            assert_eq!(font_name(&p), None, "{len} bytes");
+        }
+        let _ = std::fs::remove_file(&p);
+    }
 }

@@ -53,7 +53,7 @@ gpu_backend = "auto"       # auto (D3DKMT, leve) | nvml (+watts/fan%, ~19 MB) | 
 # weather_lat = -23.55
 # weather_lon = -46.63
 
-# Gatilhos: trocam o tema automaticamente (também editáveis no Studio, aba Display).
+# Gatilhos: trocam o tema automaticamente (também editáveis no Studio, em Ajustes).
 # kind = "process"   → enquanto o programa estiver aberto (foreground_only = só em foco)
 # kind = "condition" → enquanto a expressão for verdadeira (hold_s / release_s evitam piscar)
 # kind = "hotkey"    → atalho global; theme também aceita "@next" e "@previous"
@@ -65,7 +65,7 @@ gpu_backend = "auto"       # auto (D3DKMT, leve) | nvml (+watts/fan%, ~19 MB) | 
 # kind = "process"
 # process = "GTA5.exe"
 # foreground_only = true
-# theme = "cyberpunk"
+# theme = "orbita"
 # priority = 5
 #
 # [[triggers]]

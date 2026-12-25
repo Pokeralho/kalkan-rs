@@ -1,8 +1,8 @@
 [package]
 name = "kalkan-rs"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2021"
-description = "Painel e driver em Rust para o display do water cooler Kalkan Aura LCD 240 (320x240 RGB565)"
+description = "Painel e driver em Rust para o display do water cooler Kalkan Aura LCD (320x240 RGB565)"
 license = "MIT"
 
 [workspace]
@@ -81,6 +81,10 @@ zbus = "4"
 ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
 tray-icon = { version = "0.19", default-features = false }
 gtk = "0.18"
+
+# Ícone e dados do kalkan-rs.exe
+[target.'cfg(windows)'.build-dependencies]
+tauri-winres = "0.3"
 
 [profile.release]
 opt-level = 3

@@ -40,15 +40,20 @@ impl CpuCollector {
         Self { sys, perf_pct, base_freq, thermal_zones, acpi }
     }
 
-    pub fn update(&mut self, s: &mut Snapshot, pdh: Option<&PdhQuery>, hw: &HwSensors) {
+    /// Só o uso, total e por núcleo.
+    pub fn update_usage(&mut self, s: &mut Snapshot) {
         self.sys.refresh_cpu_usage();
+        s.cpu_cores.clear();
+        s.cpu_cores.extend(self.sys.cpus().iter().map(|c| c.cpu_usage()));
+        s.cpu_usage = Some(self.sys.global_cpu_usage() as f64);
+    }
+
+    pub fn update(&mut self, s: &mut Snapshot, pdh: Option<&PdhQuery>, hw: &HwSensors) {
+        self.update_usage(s);
         let cpus = self.sys.cpus();
         if s.cpu_name.is_empty() {
             s.cpu_name = cpus.first().map(|c| c.brand().trim().to_string()).unwrap_or_default();
         }
-        s.cpu_cores.clear();
-        s.cpu_cores.extend(cpus.iter().map(|c| c.cpu_usage()));
-        s.cpu_usage = Some(self.sys.global_cpu_usage() as f64);
 
         // Clock efetivo = frequência base × % de desempenho (inclui turbo).
         let pdh_clock = pdh.and_then(|p| {
