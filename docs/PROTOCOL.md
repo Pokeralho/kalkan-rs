@@ -6,7 +6,7 @@
 
 | Item | Valor |
 |---|---|
-| Produto testado | Water cooler **Kalkan Aura LCD 240** |
+| Produto testado | Water cooler **Kalkan Aura LCD**, modelo de 240 mm (o de 360 mm ainda não foi testado) |
 | USB | VID `0x1B80` · PID `0xB550` (CDC-ACM → porta COM) |
 | Tela | 320 × 240, RGB565 **big-endian** |
 | Quadro | 320 × 240 × 2 = **153.600 bytes** |

@@ -1,11 +1,7 @@
-<p align="center">
-  <img src="./docs/brand/icon.svg" width="88" alt="Kalkan-RS" />
-</p>
-
 <h1 align="center">Kalkan-RS</h1>
 
 <p align="center">
-  <img src="./docs/img/splash.gif" width="400" alt="Dark Hub boot screen on the cooler display" />
+  <img src="./docs/img/cover.png" width="94%" alt="Kalkan-RS and four of its themes: Órbita, Dark Hub, Now Playing and Nível" />
 </p>
 
 <p align="center">
@@ -58,6 +54,10 @@ by GAMDIAS ZEUS CAST software, so other coolers that ship with the same `LcdComm
 3. Run the installer. **Start with Windows** is ticked by default; untick it if you prefer. It installs for your user only,
    without administrator rights.
 4. An icon appears in the system tray; the display shows the boot screen and then the active theme.
+
+<p align="center">
+  <img src="./docs/img/installer.png" width="420" alt="Installer options, with Start with Windows ticked" />
+</p>
 
 The installer has no paid code-signing certificate, so Windows may show a SmartScreen warning: choose **More info**, then
 **Run anyway**. Updates keep your themes and settings.
@@ -136,7 +136,7 @@ Differences from Windows:
 - **Tray menu**: display status in plain words (cable, port in use, no answer), themes, brightness, image position,
   music mode, screen off, start with Windows and a shortcut to Kalkan Studio. Changes made by Studio to `config.toml` are applied within a second.
 - **Rest hours**: dims or turns off the screen during a period of the day.
-- **Boot screen**: an animated Dark Hub snowflake. It is a regular theme and can be edited or replaced.
+- **Boot screen**: the Dark Hub ring with a drop that fills up. It is a regular theme and can be edited or replaced.
 
 ### Music mode
 - **Now Playing**: album art, title, artist, elapsed time, duration, progress bar and **synced lyrics**
@@ -180,6 +180,11 @@ A theme is a folder in `assets/themes/` with a `theme.toml`. Saving the file upd
 | **Gráficos** | **Minimal** | **Now Playing** |
 | ![](./docs/img/theme_graficos.png) | ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/now_playing.gif) |
 
+<p align="center">
+  <img src="./docs/img/splash.gif" width="320" alt="Animated boot screen" /><br/>
+  <sub>Boot screen</sub>
+</p>
+
 <sub>Now Playing images were generated with `KALKAN_DEMO_MEDIA=1` (fictional track, cover and lyrics).</sub>
 
 - **Layers**: text, radial gauges, bars, sparklines, per-core grid, free-form shapes (polygons, stars, ellipses, lines,
@@ -211,7 +216,7 @@ with live telemetry, so what you see is exactly what the cooler shows.
 Three screens (the interface is in Portuguese):
 
 - **Temas** (themes): what is on the display now, brightness and screen off, and every theme as a thumbnail to use, edit, duplicate, export (`.kalkan`) or delete.
-- **Editar** (editor): move, resize and multi-select items on the canvas with magnetic guides, a right-click menu and undo/redo. Ready-made blocks (music player, clock, CPU/GPU cards, network, liquid gauge) are inserted as one piece.
+- **Editar** (editor): move, resize and multi-select items on the canvas with magnetic guides, a right-click menu and undo/redo. Ready-made blocks (music player, clock, CPU/GPU cards, network, filling drop) are inserted as one piece.
 - **Ajustes** (settings): brightness, rest hours, orientation, automatic theme switching, music mode, lyrics, weather by city, start with Windows and live sensors.
 
 Data in text shows up as named tags ("CPU temp") instead of codes, and fonts are listed by name. Formulas and technical settings are behind "show advanced options". Drop a photo, GIF or video on the editor, or recolor a whole theme with one slider.
@@ -222,6 +227,10 @@ Data in text shows up as named tags ("CPU temp") instead of codes, and fonts are
 
 <p align="center">
   <img src="./docs/img/studio_now_playing.png" width="94%" alt="Kalkan Studio editing the Now Playing theme" />
+</p>
+
+<p align="center">
+  <img src="./docs/img/studio_settings.png" width="94%" alt="Automatic theme switching in Kalkan Studio settings" />
 </p>
 
 Guide (in Portuguese): [docs/STUDIO.md](./docs/STUDIO.md).

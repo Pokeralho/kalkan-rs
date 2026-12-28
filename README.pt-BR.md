@@ -1,11 +1,7 @@
-<p align="center">
-  <img src="./docs/brand/icon.svg" width="88" alt="Kalkan-RS" />
-</p>
-
 <h1 align="center">Kalkan-RS</h1>
 
 <p align="center">
-  <img src="./docs/img/splash.gif" width="400" alt="Tela de inicialização Dark Hub no display do cooler" />
+  <img src="./docs/img/cover.png" width="94%" alt="Kalkan-RS e quatro dos temas: Órbita, Dark Hub, Now Playing e Nível" />
 </p>
 
 <p align="center">
@@ -55,6 +51,10 @@ O mesmo display e o mesmo protocolo aparecem no software GAMDIAS ZEUS CAST. Por 
 2. **Feche o software oficial da Kalkan**, se você o tiver: dois programas não podem usar o display ao mesmo tempo. Ele não precisa estar instalado, porque o Kalkan-RS tem driver próprio.
 3. Execute o instalador. **Iniciar com o Windows** já vem marcado; desmarque se não quiser. Ele instala só para o seu usuário, sem pedir administrador.
 4. Um ícone aparece na bandeja do Windows, e o display mostra a tela de inicialização e depois o tema ativo.
+
+<p align="center">
+  <img src="./docs/img/installer.png" width="420" alt="Opções do instalador, com Iniciar com o Windows marcado" />
+</p>
 
 O instalador não tem assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen: clique em **Mais informações** e em **Executar assim mesmo**. Ao atualizar, seus temas e ajustes são mantidos.
 
@@ -126,7 +126,7 @@ Diferenças em relação ao Windows:
   - quadros idênticos não são reenviados.
 - **Menu da bandeja**: situação do display em linguagem comum (cabo, porta em uso, sem resposta), temas, brilho, posição da imagem, modo música, apagar a tela, iniciar com o Windows e atalho para o Kalkan Studio. Mudanças feitas pelo Studio no `config.toml` são aplicadas em até um segundo.
 - **Horário de descanso**: reduz o brilho ou apaga a tela em um período do dia.
-- **Tela de inicialização**: um floco animado do Dark Hub. É um tema comum, que pode ser editado ou trocado.
+- **Tela de inicialização**: o anel do Dark Hub com uma gota que se enche. É um tema comum, que pode ser editado ou trocado.
 
 ### Modo música
 - **Now Playing**: capa do álbum, título, artista, tempo atual, duração, barra de progresso e **letra sincronizada** do [LRCLIB](https://lrclib.net), no estilo karaokê com rolagem suave.
@@ -163,6 +163,11 @@ Um tema é uma pasta em `assets/themes/` com um `theme.toml`. Ao salvar o arquiv
 | **Gráficos** | **Minimal** | **Now Playing** |
 | ![](./docs/img/theme_graficos.png) | ![](./docs/img/theme_minimal_stats.png) | ![](./docs/img/now_playing.gif) |
 
+<p align="center">
+  <img src="./docs/img/splash.gif" width="320" alt="Tela de inicialização animada" /><br/>
+  <sub>Tela de inicialização</sub>
+</p>
+
 <sub>As imagens do Now Playing foram geradas com `KALKAN_DEMO_MEDIA=1` (faixa, capa e letra fictícias).</sub>
 
 - **Camadas**: texto, gauges radiais, barras, gráficos de linha, grade de núcleos, formas livres (polígonos, estrelas, elipses, linhas, repetição radial), imagens, capa do álbum e letra sincronizada.
@@ -190,7 +195,7 @@ O Kalkan Studio é um editor visual (Tauri 2), aberto pela bandeja. O canvas é 
 São três telas:
 
 - **Temas**: o que está no display agora, brilho e apagar a tela, e todos os temas em miniatura para usar, editar, duplicar, exportar (`.kalkan`) ou excluir.
-- **Editar**: mover, redimensionar e selecionar vários itens na tela, com guias magnéticas, menu do botão direito e desfazer/refazer. Os conjuntos prontos (player de música, relógio, processador, placa de vídeo, rede, medidor líquido) entram como uma peça só.
+- **Editar**: mover, redimensionar e selecionar vários itens na tela, com guias magnéticas, menu do botão direito e desfazer/refazer. Os conjuntos prontos (player de música, relógio, processador, placa de vídeo, rede, gota) entram como uma peça só.
 - **Ajustes**: brilho, horário de descanso, orientação, troca automática de tema, modo música, letras, clima por cidade, iniciar com o Windows e sensores ao vivo.
 
 Os dados aparecem no texto como etiquetas com nome ("Temp. do processador"), e as fontes, pelo nome. Fórmulas e ajustes técnicos ficam em "Mostrar opções avançadas". Também dá para soltar uma foto, GIF ou vídeo no editor e trocar as cores do tema inteiro com um controle.
@@ -201,6 +206,10 @@ Os dados aparecem no texto como etiquetas com nome ("Temp. do processador"), e a
 
 <p align="center">
   <img src="./docs/img/studio_now_playing.png" width="94%" alt="Kalkan Studio editando o tema Now Playing" />
+</p>
+
+<p align="center">
+  <img src="./docs/img/studio_settings.png" width="94%" alt="Troca automática de tema nos Ajustes do Kalkan Studio" />
 </p>
 
 Guia: [docs/STUDIO.md](./docs/STUDIO.md).
