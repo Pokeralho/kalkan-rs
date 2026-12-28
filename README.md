@@ -51,16 +51,18 @@ by GAMDIAS ZEUS CAST software, so other coolers that ship with the same `LcdComm
 1. Download `Kalkan-RS-x.y.z-setup.exe` from the [latest release](https://github.com/Pokeralho/kalkan-rs/releases/latest).
 2. **Close the official Kalkan software** if you have it: two programs cannot use the display at once. It does not need
    to be installed, because Kalkan-RS has its own display driver.
-3. Run the installer. **Start with Windows** is ticked by default; untick it if you prefer. It installs for your user only,
-   without administrator rights.
+3. Run the installer. **Start with Windows** is on by default; turn it off if you prefer. It installs for your user only,
+   without administrator rights, and tells you when the display answers.
 4. An icon appears in the system tray; the display shows the boot screen and then the active theme.
 
 <p align="center">
-  <img src="./docs/img/installer.png" width="420" alt="Installer options, with Start with Windows ticked" />
+  <img src="./docs/img/installer.png" width="640" alt="Installer window, with Start with Windows turned on" />
 </p>
 
 The installer has no paid code-signing certificate, so Windows may show a SmartScreen warning: choose **More info**, then
 **Run anyway**. Updates keep your themes and settings.
+
+For a silent install, run it with `/S` (options: `/NOAUTOSTART`, `/NODESKTOP`, and `/D=C:\folder` last).
 
 **Without installing:** download `Kalkan-RS-x.y.z-win-x64.zip`, extract it anywhere and run `kalkan-rs.exe`.
 
@@ -297,7 +299,7 @@ CPU is counted in cycles for the whole process. In the same measurement, version
 
 ## Building from source
 
-Requires stable [Rust](https://rustup.rs) 1.90 or newer (MSVC toolchain on Windows).
+Requires stable [Rust](https://rustup.rs) 1.95 or newer (MSVC toolchain on Windows).
 On Linux, also install the development packages for WebKitGTK 4.1, GTK 3 and libayatana-appindicator
 (`webkit2gtk-4.1 gtk3 libayatana-appindicator` on Arch; the `-dev` variants on Debian/Ubuntu).
 

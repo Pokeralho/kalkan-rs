@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.9.0] — 2026-12-28
+
+### Adicionado
+- **Instalador com a cara do Kalkan-RS:** uma tela só, com **Iniciar com o Windows** já ligado, a gota da marca enchendo conforme a instalação anda e a confirmação de que o display respondeu.
+- Ele **avisa quando outra cópia está aberta** (a do zip, por exemplo) e se oferece para fechá-la.
+- **Remoção na mesma janela**, com a opção de guardar os temas e ajustes.
+- Em português ou inglês, conforme o Windows, e legível por leitor de tela.
+- Instalação silenciosa: `/AUTOSTART` e `/DESKTOP`, além de `/NOAUTOSTART` e `/NODESKTOP`.
+
+### Alterado
+- O instalador confere a própria integridade antes de copiar qualquer arquivo.
+
 ## [0.8.0] — 2026-12-25
 
 ### Adicionado

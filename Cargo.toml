@@ -1,12 +1,12 @@
 [package]
 name = "kalkan-rs"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "Painel e driver em Rust para o display do water cooler Kalkan Aura LCD (320x240 RGB565)"
 license = "MIT"
 
 [workspace]
-members = [".", "studio"]
+members = [".", "studio", "setup"]
 
 [lib]
 name = "kalkan_rs"

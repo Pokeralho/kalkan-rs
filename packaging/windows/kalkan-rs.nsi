@@ -1,7 +1,10 @@
 ﻿; Instalador do Kalkan-RS para Windows, só para o usuário atual (sem administrador).
-;   makensis -DVERSION=0.8.0 -DSRC=C:\...\dist -DOUT=C:\...\setup.exe kalkan-rs.nsi
-; SRC é a pasta com os executáveis, os assets e os documentos.
-; Silencioso: /S  (opções: /NOAUTOSTART, /NODESKTOP, /D=pasta)
+; É o motor: `pacote.ps1` o coloca dentro da janela (`setup/`), que o roda sem interface. As páginas daqui
+; só aparecem se o PC não conseguir desenhar a janela.
+;   makensis -DVERSION=0.9.0 -DSRC=C:\...\dist -DOUT=C:\...\setup.exe kalkan-rs.nsi
+; SRC é a pasta com os executáveis (e o remover.exe), os assets e os documentos.
+; Silencioso: /S  (opções: /AUTOSTART ou /NOAUTOSTART, /DESKTOP ou /NODESKTOP, /D=pasta)
+; Remover: uninstall.exe /S  (guarda temas e ajustes; /APAGARDADOS apaga)
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
@@ -122,6 +125,16 @@ Function .onInit
   ${EndIf}
   ${GetParameters} $1
   ClearErrors
+  ${GetOptions} $1 "/AUTOSTART" $0
+  ${IfNot} ${Errors}
+    StrCpy $Autostart 1
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $1 "/DESKTOP" $0
+  ${IfNot} ${Errors}
+    StrCpy $AtalhoDesk 1
+  ${EndIf}
+  ClearErrors
   ${GetOptions} $1 "/NOAUTOSTART" $0
   ${IfNot} ${Errors}
     StrCpy $Autostart 0
@@ -159,6 +172,7 @@ Section
   SetOverwrite on
   File "${SRC}\kalkan-rs.exe"
   File "${SRC}\kalkan-studio.exe"
+  File "${SRC}\remover.exe"
   File "${SRC}\README.md"
   File "${SRC}\README.pt-BR.md"
   File "${SRC}\LICENSE"
@@ -193,7 +207,7 @@ Section
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\kalkan-rs.exe"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://github.com/Pokeralho/kalkan-rs"
-  WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\remover.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
@@ -234,6 +248,7 @@ Section Uninstall
   RMDir "$SMPROGRAMS\Kalkan-RS"
   Delete "$INSTDIR\kalkan-rs.exe"
   Delete "$INSTDIR\kalkan-studio.exe"
+  Delete "$INSTDIR\remover.exe"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\README.pt-BR.md"
   Delete "$INSTDIR\LICENSE"
@@ -242,7 +257,12 @@ Section Uninstall
   Delete "$INSTDIR\kalkan-rs.log"
   Delete "$INSTDIR\status.json"
   Delete "$INSTDIR\uninstall.exe"
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/APAGARDADOS" $0
+  IfErrors 0 apagar
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(TDados)" /SD IDNO IDNO manter
+  apagar:
   RMDir /r "$INSTDIR\assets"
   Delete "$INSTDIR\config.toml"
   manter:

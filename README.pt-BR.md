@@ -49,14 +49,16 @@ O mesmo display e o mesmo protocolo aparecem no software GAMDIAS ZEUS CAST. Por 
 
 1. Baixe `Kalkan-RS-x.y.z-setup.exe` da [última release](https://github.com/Pokeralho/kalkan-rs/releases/latest).
 2. **Feche o software oficial da Kalkan**, se você o tiver: dois programas não podem usar o display ao mesmo tempo. Ele não precisa estar instalado, porque o Kalkan-RS tem driver próprio.
-3. Execute o instalador. **Iniciar com o Windows** já vem marcado; desmarque se não quiser. Ele instala só para o seu usuário, sem pedir administrador.
+3. Execute o instalador. **Iniciar com o Windows** já vem ligado; desligue se não quiser. Ele instala só para o seu usuário, sem pedir administrador, e avisa quando o display responde.
 4. Um ícone aparece na bandeja do Windows, e o display mostra a tela de inicialização e depois o tema ativo.
 
 <p align="center">
-  <img src="./docs/img/installer.png" width="420" alt="Opções do instalador, com Iniciar com o Windows marcado" />
+  <img src="./docs/img/installer.png" width="640" alt="Janela do instalador, com Iniciar com o Windows ligado" />
 </p>
 
 O instalador não tem assinatura digital paga, então o Windows pode mostrar o aviso do SmartScreen: clique em **Mais informações** e em **Executar assim mesmo**. Ao atualizar, seus temas e ajustes são mantidos.
+
+Para instalar sem janela, use `/S` (opções: `/NOAUTOSTART`, `/NODESKTOP` e, por último, `/D=C:\pasta`).
 
 **Sem instalar:** baixe `Kalkan-RS-x.y.z-win-x64.zip`, extraia em qualquer pasta e execute `kalkan-rs.exe`.
 
@@ -273,7 +275,7 @@ A CPU é contada em ciclos do processo inteiro. Na mesma medição, a versão 0.
 
 ## Compilando
 
-Requer [Rust](https://rustup.rs) estável 1.90 ou mais novo (toolchain MSVC no Windows). No Linux, instale também os pacotes de desenvolvimento do WebKitGTK 4.1, GTK 3 e libayatana-appindicator (`webkit2gtk-4.1 gtk3 libayatana-appindicator` no Arch; as variantes `-dev` no Debian/Ubuntu).
+Requer [Rust](https://rustup.rs) estável 1.95 ou mais novo (toolchain MSVC no Windows). No Linux, instale também os pacotes de desenvolvimento do WebKitGTK 4.1, GTK 3 e libayatana-appindicator (`webkit2gtk-4.1 gtk3 libayatana-appindicator` no Arch; as variantes `-dev` no Debian/Ubuntu).
 
 ```bash
 cargo build --release --workspace
